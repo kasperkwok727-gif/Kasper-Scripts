@@ -1,0 +1,1096 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Stats = game:GetService("Stats")
+local TeleportService = game:GetService("TeleportService")
+local VirtualUser = game:GetService("VirtualUser")
+local Lighting = game:GetService("Lighting")
+ 
+local player = Players.LocalPlayer
+local camera = Workspace.CurrentCamera
+local mouse = player:GetMouse()
+ 
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KasperScriptsHub"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = player:WaitForChild("PlayerGui")
+ 
+local THEMES = {
+	{ name = "Cyber Blue", color = Color3.fromRGB(70, 125, 235) },
+	{ name = "Neon Purple", color = Color3.fromRGB(155, 85, 240) },
+	{ name = "Emerald", color = Color3.fromRGB(40, 175, 105) },
+	{ name = "Crimson", color = Color3.fromRGB(215, 60, 75) },
+}
+local currentAccent = THEMES[1].color
+local themedElements = {}
+ 
+local function registerTheme(inst, prop)
+	inst[prop] = currentAccent
+	table.insert(themedElements, { inst = inst, prop = prop })
+end
+ 
+local toastEnabled = true
+local toastHolder = Instance.new("Frame")
+toastHolder.Size = UDim2.new(0, 220, 0, 220) toastHolder.Position = UDim2.new(1, -232, 1, -232)
+toastHolder.BackgroundTransparency = 1 toastHolder.Parent = screenGui
+local toastLayout = Instance.new("UIListLayout")
+toastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom toastLayout.Padding = UDim.new(0, 6) toastLayout.Parent = toastHolder
+ 
+local function showToast(title, stateOn, customText)
+	if not toastEnabled or not screenGui.Parent then return end
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, 0, 0, 32) card.BackgroundColor3 = Color3.fromRGB(20, 21, 28) card.BackgroundTransparency = 0.1 card.Parent = toastHolder
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+	local st = Instance.new("UIStroke")
+	st.Color = customText and currentAccent or (stateOn and Color3.fromRGB(55, 190, 95) or Color3.fromRGB(200, 60, 60))
+	st.Thickness = 1.2 st.Parent = card
+ 
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 1, 0) lbl.Position = UDim2.new(0, 10, 0, 0) lbl.BackgroundTransparency = 1
+	lbl.Text = customText or (title .. (stateOn and ": ON" or ": OFF"))
+	lbl.TextColor3 = Color3.fromRGB(240, 242, 255) lbl.Font = Enum.Font.GothamBold lbl.TextSize = 12 lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = card
+ 
+	task.delay(1.6, function()
+		if not card or not card.Parent then return end
+		local t = TweenService:Create(card, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+		TweenService:Create(lbl, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+		TweenService:Create(st, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+		t:Play() t.Completed:Wait()
+		if card then card:Destroy() end
+	end)
+end
+ 
+local loaderFrame = Instance.new("Frame")
+loaderFrame.Size = UDim2.new(0, 320, 0, 140) loaderFrame.Position = UDim2.new(0.5, -160, 0.5, -70)
+loaderFrame.BackgroundColor3 = Color3.fromRGB(16, 17, 22) loaderFrame.BackgroundTransparency = 1 loaderFrame.ZIndex = 20 loaderFrame.Parent = screenGui
+Instance.new("UICorner", loaderFrame).CornerRadius = UDim.new(0, 12)
+local loaderStroke = Instance.new("UIStroke")
+loaderStroke.Thickness = 2 loaderStroke.Transparency = 1 loaderStroke.Parent = loaderFrame
+registerTheme(loaderStroke, "Color")
+ 
+local brandTitle = Instance.new("TextLabel")
+brandTitle.Size = UDim2.new(1, 0, 0, 44) brandTitle.Position = UDim2.new(0, 0, 0, 20) brandTitle.BackgroundTransparency = 1
+brandTitle.Text = "KASPER SCRIPTS" brandTitle.TextColor3 = Color3.new(1, 1, 1) brandTitle.TextTransparency = 1
+brandTitle.Font = Enum.Font.GothamBlack brandTitle.TextSize = 24 brandTitle.ZIndex = 21 brandTitle.Parent = loaderFrame
+Instance.new("UIGradient", brandTitle).Color = ColorSequence.new(Color3.fromRGB(100, 175, 255), Color3.fromRGB(195, 125, 255))
+ 
+local statusText = Instance.new("TextLabel")
+statusText.Size = UDim2.new(1, 0, 0, 20) statusText.Position = UDim2.new(0, 0, 0, 66) statusText.BackgroundTransparency = 1
+statusText.Text = "Booting Kasper Hub v4.1..." statusText.TextColor3 = Color3.fromRGB(170, 175, 195) statusText.TextTransparency = 1
+statusText.Font = Enum.Font.GothamSemibold statusText.TextSize = 13 statusText.ZIndex = 21 statusText.Parent = loaderFrame
+ 
+local barBg = Instance.new("Frame")
+barBg.Size = UDim2.new(0, 260, 0, 8) barBg.Position = UDim2.new(0.5, -130, 0, 102)
+barBg.BackgroundColor3 = Color3.fromRGB(32, 34, 44) barBg.BackgroundTransparency = 1 barBg.ZIndex = 21 barBg.Parent = loaderFrame
+Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+ 
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0, 0, 1, 0) barFill.BackgroundTransparency = 1 barFill.ZIndex = 22 barFill.Parent = barBg
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+registerTheme(barFill, "BackgroundColor3")
+local menuVisible = false
+local hintLabel = Instance.new("TextLabel")
+hintLabel.Size = UDim2.new(0, 195, 0, 26) hintLabel.Position = UDim2.new(0, 12, 1, -38)
+hintLabel.BackgroundColor3 = Color3.fromRGB(18, 19, 25) hintLabel.BackgroundTransparency = 0.2
+hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245) hintLabel.Font = Enum.Font.GothamSemibold hintLabel.TextSize = 13
+hintLabel.Text = "(close=left ctrl)" hintLabel.Visible = false hintLabel.Parent = screenGui
+Instance.new("UICorner", hintLabel).CornerRadius = UDim.new(0, 6)
+ 
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 475, 0, 325) mainFrame.Position = UDim2.new(0.5, -237, 0.5, -162)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 21, 28) mainFrame.Visible = false mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+Instance.new("UIStroke", mainFrame).Color = Color3.fromRGB(55, 60, 80)
+ 
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 38) topBar.BackgroundColor3 = Color3.fromRGB(15, 16, 22) topBar.Parent = mainFrame
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 12)
+ 
+local headerTitle = Instance.new("TextLabel")
+headerTitle.Size = UDim2.new(0, 220, 1, 0) headerTitle.Position = UDim2.new(0, 14, 0, 0) headerTitle.BackgroundTransparency = 1
+headerTitle.Text = "KASPER SCRIPTS  |  v4.1" headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
+headerTitle.Font = Enum.Font.GothamBold headerTitle.TextSize = 14 headerTitle.TextXAlignment = Enum.TextXAlignment.Left headerTitle.Parent = topBar
+ 
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(0, 195, 0, 26) searchBox.Position = UDim2.new(1, -205, 0.5, -13)
+searchBox.BackgroundColor3 = Color3.fromRGB(28, 30, 40) searchBox.TextColor3 = Color3.new(1, 1, 1)
+searchBox.PlaceholderText = "Search functions..." searchBox.PlaceholderColor3 = Color3.fromRGB(145, 150, 175)
+searchBox.Font = Enum.Font.GothamSemibold searchBox.TextSize = 12 searchBox.Text = "" searchBox.ClearTextOnFocus = false searchBox.Parent = topBar
+Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 6)
+local searchPad = Instance.new("UIPadding")
+searchPad.PaddingLeft = UDim.new(0, 8) searchPad.PaddingRight = UDim.new(0, 8) searchPad.Parent = searchBox
+ 
+local ALLOWED_KEYS = {
+	[Enum.KeyCode.A] = "A", [Enum.KeyCode.B] = "B", [Enum.KeyCode.C] = "C", [Enum.KeyCode.D] = "D",
+	[Enum.KeyCode.E] = "E", [Enum.KeyCode.F] = "F", [Enum.KeyCode.G] = "G", [Enum.KeyCode.H] = "H",
+	[Enum.KeyCode.I] = "I", [Enum.KeyCode.J] = "J", [Enum.KeyCode.K] = "K", [Enum.KeyCode.L] = "L",
+	[Enum.KeyCode.M] = "M", [Enum.KeyCode.N] = "N", [Enum.KeyCode.O] = "O", [Enum.KeyCode.P] = "P",
+	[Enum.KeyCode.Q] = "Q", [Enum.KeyCode.R] = "R", [Enum.KeyCode.S] = "S", [Enum.KeyCode.T] = "T",
+	[Enum.KeyCode.U] = "U", [Enum.KeyCode.V] = "V", [Enum.KeyCode.W] = "W", [Enum.KeyCode.X] = "X",
+	[Enum.KeyCode.Y] = "Y", [Enum.KeyCode.Z] = "Z",
+	[Enum.KeyCode.LeftShift] = "left shift", [Enum.KeyCode.RightShift] = "right shift",
+	[Enum.KeyCode.LeftControl] = "left ctrl", [Enum.KeyCode.RightControl] = "right ctrl",
+	[Enum.KeyCode.LeftSuper] = "left cmd", [Enum.KeyCode.RightSuper] = "right cmd",
+	[Enum.KeyCode.LeftAlt] = "left opt", [Enum.KeyCode.RightAlt] = "right opt",
+}
+ 
+local DEFAULT_KEYBINDS = {
+	Menu = Enum.KeyCode.LeftControl,
+	WalkSpeed = Enum.KeyCode.K,
+	JumpPower = Enum.KeyCode.J,
+	InfJump = Enum.KeyCode.G,
+	Gravity = nil,
+	Fly = Enum.KeyCode.E,
+	Freecam = Enum.KeyCode.C,
+	Noclip = Enum.KeyCode.N,
+	Fling = Enum.KeyCode.F,
+	AntiFling = Enum.KeyCode.V,
+	ClickTP = nil,
+	Fullbright = Enum.KeyCode.B,
+	XRay = Enum.KeyCode.X,
+	Tracers = Enum.KeyCode.T,
+	InfInteract = Enum.KeyCode.P,
+	ESP = Enum.KeyCode.H,
+	AntiAFK = nil,
+}
+ 
+local keybinds = table.clone(DEFAULT_KEYBINDS)
+local listeningAction = nil
+local toggleLabels, toggleSetters, keybindButtons, connections, searchableItems = {}, {}, {}, {}, {}
+local activeTabName = "Home"
+ 
+local function trackConn(conn) table.insert(connections, conn) return conn end
+local function getKeyDisplay(kc) return kc and (ALLOWED_KEYS[kc] or kc.Name) or "None" end
+local function updateHintText()
+	local kText = getKeyDisplay(keybinds.Menu)
+	hintLabel.Text = menuVisible and ("(close=" .. kText .. ")") or ("(open=" .. kText .. ")")
+end
+ 
+local dragging, dragStart, startPos = false, nil, nil
+trackConn(topBar.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		dragging = true dragStart = i.Position startPos = mainFrame.Position
+	end
+end))
+trackConn(UserInputService.InputChanged:Connect(function(i)
+	if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		local d = i.Position - dragStart
+		mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+	end
+end))
+trackConn(UserInputService.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end))
+ 
+local sideBar = Instance.new("Frame")
+sideBar.Size = UDim2.new(0, 125, 1, -48) sideBar.Position = UDim2.new(0, 8, 0, 42)
+sideBar.BackgroundColor3 = Color3.fromRGB(25, 27, 36) sideBar.Parent = mainFrame
+Instance.new("UICorner", sideBar).CornerRadius = UDim.new(0, 8)
+Instance.new("UIListLayout", sideBar).Padding = UDim.new(0, 6)
+local sidePad = Instance.new("UIPadding")
+sidePad.PaddingTop = UDim.new(0, 8) sidePad.PaddingLeft = UDim.new(0, 6) sidePad.PaddingRight = UDim.new(0, 6) sidePad.Parent = sideBar
+ 
+local pageHolder = Instance.new("Frame")
+pageHolder.Size = UDim2.new(1, -148, 1, -48) pageHolder.Position = UDim2.new(0, 140, 0, 42)
+pageHolder.BackgroundColor3 = Color3.fromRGB(25, 27, 36) pageHolder.Parent = mainFrame
+Instance.new("UICorner", pageHolder).CornerRadius = UDim.new(0, 8)
+ 
+local searchPage = Instance.new("ScrollingFrame")
+searchPage.Size = UDim2.new(1, -12, 1, -12) searchPage.Position = UDim2.new(0, 6, 0, 6)
+searchPage.BackgroundTransparency = 1 searchPage.BorderSizePixel = 0 searchPage.ScrollBarThickness = 4
+searchPage.AutomaticCanvasSize = Enum.AutomaticSize.Y searchPage.CanvasSize = UDim2.new() searchPage.Visible = false searchPage.Parent = pageHolder
+Instance.new("UIListLayout", searchPage).Padding = UDim.new(0, 8)
+ 
+local noResultsLbl = Instance.new("TextLabel")
+noResultsLbl.Size = UDim2.new(1, -6, 0, 40) noResultsLbl.BackgroundTransparency = 1
+noResultsLbl.Text = "No matching functions found." noResultsLbl.TextColor3 = Color3.fromRGB(160, 165, 190)
+noResultsLbl.Font = Enum.Font.GothamSemibold noResultsLbl.TextSize = 13 noResultsLbl.Visible = false noResultsLbl.Parent = searchPage
+ 
+local tabs = {}
+local function switchToTab(tabName)
+	activeTabName = tabName
+	searchPage.Visible = false
+	for name, data in pairs(tabs) do
+		local selected = (name == tabName)
+		data.page.Visible = selected
+		data.button.BackgroundColor3 = selected and currentAccent or Color3.fromRGB(34, 36, 48)
+		data.button.TextColor3 = selected and Color3.new(1, 1, 1) or Color3.fromRGB(185, 190, 210)
+	end
+end
+ 
+local function createTab(tabName)
+	local tabBtn = Instance.new("TextButton")
+	tabBtn.Size = UDim2.new(1, 0, 0, 32) tabBtn.BackgroundColor3 = Color3.fromRGB(34, 36, 48)
+	tabBtn.TextColor3 = Color3.fromRGB(185, 190, 210) tabBtn.Font = Enum.Font.GothamBold tabBtn.TextSize = 13 tabBtn.Text = tabName tabBtn.Parent = sideBar
+	Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 6)
+ 
+	local page = Instance.new("ScrollingFrame")
+	page.Size = UDim2.new(1, -12, 1, -12) page.Position = UDim2.new(0, 6, 0, 6)
+	page.BackgroundTransparency = 1 page.BorderSizePixel = 0 page.ScrollBarThickness = 4
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y page.CanvasSize = UDim2.new() page.Visible = false page.Parent = pageHolder
+	Instance.new("UIListLayout", page).Padding = UDim.new(0, 8)
+ 
+	tabs[tabName] = { button = tabBtn, page = page }
+	tabBtn.MouseButton1Click:Connect(function()
+		if searchBox.Text ~= "" then searchBox.Text = "" end
+		switchToTab(tabName)
+	end)
+	return page
+end
+ 
+local homePage = createTab("Home")
+local playersPage = createTab("Players")
+local movementPage = createTab("Movement")
+local waypointsPage = createTab("Waypoints")
+local visualPage = createTab("Visuals & World")
+local settingsPage = createTab("Settings")
+switchToTab("Home")
+ 
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local query = searchBox.Text:lower():match("^%s*(.-)%s*$")
+	if query == "" then
+		for _, item in ipairs(searchableItems) do item.frame.Parent = item.originalParent end
+		switchToTab(activeTabName)
+	else
+		for _, data in pairs(tabs) do
+			data.page.Visible = false data.button.BackgroundColor3 = Color3.fromRGB(34, 36, 48) data.button.TextColor3 = Color3.fromRGB(185, 190, 210)
+		end
+		searchPage.Visible = true
+		local matches = 0
+		for _, item in ipairs(searchableItems) do
+			if item.searchText:find(query, 1, true) then item.frame.Parent = searchPage matches += 1
+			else item.frame.Parent = item.originalParent end
+		end
+		noResultsLbl.Visible = (matches == 0)
+	end
+end)
+local profileCard = Instance.new("Frame")
+profileCard.Size = UDim2.new(1, -6, 0, 86) profileCard.BackgroundColor3 = Color3.fromRGB(33, 35, 46) profileCard.Parent = homePage
+Instance.new("UICorner", profileCard).CornerRadius = UDim.new(0, 8)
+ 
+local avatarImg = Instance.new("ImageLabel")
+avatarImg.Size = UDim2.new(0, 66, 0, 66) avatarImg.Position = UDim2.new(0, 10, 0, 10)
+avatarImg.BackgroundColor3 = Color3.fromRGB(22, 23, 30) avatarImg.Parent = profileCard
+Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(1, 0)
+task.spawn(function()
+	local ok, thumb = pcall(function() return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+	if ok and thumb then avatarImg.Image = thumb end
+end)
+ 
+local displayLbl = Instance.new("TextLabel")
+displayLbl.Size = UDim2.new(1, -90, 0, 22) displayLbl.Position = UDim2.new(0, 86, 0, 10) displayLbl.BackgroundTransparency = 1
+displayLbl.Text = player.DisplayName .. " (@" .. player.Name .. ")" displayLbl.TextColor3 = Color3.fromRGB(245, 247, 255)
+displayLbl.Font = Enum.Font.GothamBold displayLbl.TextSize = 13 displayLbl.TextXAlignment = Enum.TextXAlignment.Left displayLbl.TextTruncate = Enum.TextTruncate.AtEnd displayLbl.Parent = profileCard
+ 
+local idLbl = Instance.new("TextLabel")
+idLbl.Size = UDim2.new(1, -90, 0, 18) idLbl.Position = UDim2.new(0, 86, 0, 34) idLbl.BackgroundTransparency = 1
+idLbl.Text = "User ID: " .. tostring(player.UserId) idLbl.TextColor3 = Color3.fromRGB(165, 175, 200)
+idLbl.Font = Enum.Font.GothamSemibold idLbl.TextSize = 12 idLbl.TextXAlignment = Enum.TextXAlignment.Left idLbl.Parent = profileCard
+ 
+local ageLbl = Instance.new("TextLabel")
+ageLbl.Size = UDim2.new(1, -90, 0, 18) ageLbl.Position = UDim2.new(0, 86, 0, 54) ageLbl.BackgroundTransparency = 1
+ageLbl.Text = "Account Age: " .. tostring(player.AccountAge) .. " days" ageLbl.TextColor3 = Color3.fromRGB(165, 175, 200)
+ageLbl.Font = Enum.Font.GothamSemibold ageLbl.TextSize = 12 ageLbl.TextXAlignment = Enum.TextXAlignment.Left ageLbl.Parent = profileCard
+ 
+local function createStatRow(title, defaultVal)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 36) row.BackgroundColor3 = Color3.fromRGB(33, 35, 46) row.Parent = homePage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(0.55, 0, 1, 0) t.Position = UDim2.new(0, 12, 0, 0) t.BackgroundTransparency = 1
+	t.Text = title t.TextColor3 = Color3.fromRGB(220, 225, 240) t.Font = Enum.Font.GothamSemibold t.TextSize = 13 t.TextXAlignment = Enum.TextXAlignment.Left t.Parent = row
+	local v = Instance.new("TextLabel")
+	v.Size = UDim2.new(0.4, 0, 1, 0) v.Position = UDim2.new(0.58, -10, 0, 0) v.BackgroundTransparency = 1
+	v.Text = defaultVal v.TextColor3 = Color3.fromRGB(100, 180, 255) v.Font = Enum.Font.GothamBold v.TextSize = 13 v.TextXAlignment = Enum.TextXAlignment.Right v.Parent = row
+	return v
+end
+ 
+local fpsValueLbl = createStatRow("Current FPS", "60 FPS")
+local pingValueLbl = createStatRow("Network Ping", "0 ms")
+local sessionValueLbl = createStatRow("Session Time", "00:00")
+local playersValueLbl = createStatRow("Server Players", tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers))
+ 
+local function createActionButton(parentPage, text, color, onClick)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -6, 0, 36) btn.BackgroundColor3 = color btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold btn.TextSize = 13 btn.Text = text btn.Parent = parentPage
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	table.insert(searchableItems, { frame = btn, originalParent = parentPage, searchText = text:lower() })
+	btn.MouseButton1Click:Connect(function() onClick(btn) end)
+	return btn
+end
+ 
+createActionButton(homePage, "Copy Place ID (" .. tostring(game.PlaceId) .. ")", Color3.fromRGB(48, 54, 72), function()
+	if setclipboard then setclipboard(tostring(game.PlaceId)) end
+	showToast("Clipboard", true, "Copied Place ID: " .. tostring(game.PlaceId))
+end)
+ 
+createActionButton(homePage, "Copy Server Job ID", Color3.fromRGB(48, 54, 72), function()
+	if setclipboard then setclipboard(tostring(game.JobId)) end
+	showToast("Clipboard", true, "Copied Job ID!")
+end)
+ 
+local function createToggle(parentPage, actionKey, labelText, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 40) row.BackgroundColor3 = Color3.fromRGB(33, 35, 46) row.Parent = parentPage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+	table.insert(searchableItems, { frame = row, originalParent = parentPage, searchText = (labelText .. " " .. actionKey):lower() })
+ 
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -95, 1, 0) lbl.Position = UDim2.new(0, 12, 0, 0) lbl.BackgroundTransparency = 1
+	lbl.Text = string.format("%s [%s]", labelText, getKeyDisplay(keybinds[actionKey]))
+	lbl.TextColor3 = Color3.fromRGB(235, 238, 250) lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 13 lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = row
+	toggleLabels[actionKey] = { label = lbl, baseText = labelText }
+ 
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 74, 0, 28) btn.Position = UDim2.new(1, -82, 0.5, -14)
+	btn.BackgroundColor3 = Color3.fromRGB(180, 45, 45) btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold btn.TextSize = 12 btn.Text = "OFF" btn.Parent = row
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+ 
+	local state = false
+	local function setState(newState, silent)
+		state = newState
+		btn.Text = state and "ON" or "OFF"
+		btn.BackgroundColor3 = state and Color3.fromRGB(45, 170, 75) or Color3.fromRGB(180, 45, 45)
+		callback(state)
+		if not silent then showToast(labelText, state) end
+	end
+	toggleSetters[actionKey] = setState
+	btn.MouseButton1Click:Connect(function() setState(not state, true) end)
+	return function() setState(not state, false) end
+end
+ 
+local function createSlider(parentPage, titleText, minVal, maxVal, defaultVal, isFloat, onChange)
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -6, 0, 62) card.BackgroundColor3 = Color3.fromRGB(33, 35, 46) card.Parent = parentPage
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+	table.insert(searchableItems, { frame = card, originalParent = parentPage, searchText = titleText:lower() })
+ 
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -85, 0, 24) lbl.Position = UDim2.new(0, 12, 0, 4) lbl.BackgroundTransparency = 1
+	lbl.Text = titleText lbl.TextColor3 = Color3.fromRGB(235, 238, 250) lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 13 lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = card
+ 
+	local valBox = Instance.new("TextBox")
+	valBox.Size = UDim2.new(0, 62, 0, 22) valBox.Position = UDim2.new(1, -72, 0, 5) valBox.BackgroundColor3 = Color3.fromRGB(22, 23, 30)
+	valBox.TextColor3 = Color3.fromRGB(110, 180, 255) valBox.Font = Enum.Font.GothamBold valBox.TextSize = 12 valBox.Text = tostring(defaultVal) valBox.ClearTextOnFocus = false valBox.Parent = card
+	Instance.new("UICorner", valBox).CornerRadius = UDim.new(0, 5)
+ 
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -24, 0, 8) track.Position = UDim2.new(0, 12, 0, 40) track.BackgroundColor3 = Color3.fromRGB(20, 21, 28) track.Parent = card
+	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new((defaultVal - minVal) / (maxVal - minVal), 0, 1, 0) fill.Parent = track
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+	registerTheme(fill, "BackgroundColor3")
+ 
+	local currentVal, sliding = defaultVal, false
+	local function applyValue(newVal)
+		newVal = isFloat and math.clamp(math.floor(newVal * 10 + 0.5) / 10, minVal, maxVal) or math.clamp(math.floor(newVal + 0.5), minVal, maxVal)
+		currentVal = newVal valBox.Text = tostring(newVal)
+		fill.Size = UDim2.new((newVal - minVal) / (maxVal - minVal), 0, 1, 0)
+		onChange(newVal)
+	end
+	local function updateFromInput(input)
+		applyValue(minVal + math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1) * (maxVal - minVal))
+	end
+	trackConn(track.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then sliding = true updateFromInput(i) end end))
+	trackConn(UserInputService.InputChanged:Connect(function(i) if sliding and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then updateFromInput(i) end end))
+	trackConn(UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then sliding = false end end))
+	valBox.FocusLost:Connect(function() local num = tonumber(valBox.Text) if num then applyValue(num) else valBox.Text = tostring(currentVal) end end)
+	return applyValue
+end
+local spectatingPlayer = nil
+local playerRowMap = {}
+ 
+local function stopSpectating()
+	spectatingPlayer = nil
+	local myHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if myHum then camera.CameraSubject = myHum end
+	camera.CameraType = Enum.CameraType.Custom
+	for _, entry in pairs(playerRowMap) do
+		if entry.viewBtn then
+			entry.viewBtn.Text = "View"
+			entry.viewBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 76)
+		end
+	end
+end
+ 
+createActionButton(playersPage, "Stop Spectating (Return to Self)", Color3.fromRGB(55, 62, 82), function()
+	stopSpectating()
+	showToast("Spectate", false, "Returned camera to self")
+end)
+ 
+local function addPlayerRow(plr)
+	if plr == player or playerRowMap[plr] then return end
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 42) row.BackgroundColor3 = Color3.fromRGB(33, 35, 46) row.Parent = playersPage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+	local searchEntry = { frame = row, originalParent = playersPage, searchText = ("player tp teleport spectate view " .. plr.Name .. " " .. plr.DisplayName):lower() }
+	table.insert(searchableItems, searchEntry)
+ 
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Size = UDim2.new(1, -124, 1, 0) nameLbl.Position = UDim2.new(0, 10, 0, 0) nameLbl.BackgroundTransparency = 1
+	nameLbl.Text = plr.DisplayName nameLbl.TextColor3 = Color3.fromRGB(235, 238, 250)
+	nameLbl.Font = Enum.Font.GothamSemibold nameLbl.TextSize = 12 nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.TextTruncate = Enum.TextTruncate.AtEnd nameLbl.Parent = row
+ 
+	local tpBtn = Instance.new("TextButton")
+	tpBtn.Size = UDim2.new(0, 46, 0, 26) tpBtn.Position = UDim2.new(1, -104, 0.5, -13)
+	tpBtn.TextColor3 = Color3.new(1, 1, 1) tpBtn.Font = Enum.Font.GothamBold tpBtn.TextSize = 11 tpBtn.Text = "TP" tpBtn.Parent = row
+	Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 6)
+	registerTheme(tpBtn, "BackgroundColor3")
+ 
+	tpBtn.MouseButton1Click:Connect(function()
+		local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local targetRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+		if myRoot and targetRoot then
+			myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+			showToast("Teleport", true, "Teleported to " .. plr.DisplayName)
+		end
+	end)
+ 
+	local viewBtn = Instance.new("TextButton")
+	viewBtn.Size = UDim2.new(0, 48, 0, 26) viewBtn.Position = UDim2.new(1, -54, 0.5, -13)
+	viewBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 76) viewBtn.TextColor3 = Color3.new(1, 1, 1)
+	viewBtn.Font = Enum.Font.GothamBold viewBtn.TextSize = 11 viewBtn.Text = "View" viewBtn.Parent = row
+	Instance.new("UICorner", viewBtn).CornerRadius = UDim.new(0, 6)
+ 
+	viewBtn.MouseButton1Click:Connect(function()
+		if spectatingPlayer == plr then
+			stopSpectating()
+			showToast("Spectate", false, "Stopped spectating")
+			return
+		end
+		local targetHum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+		if targetHum then
+			stopSpectating()
+			spectatingPlayer = plr
+			camera.CameraSubject = targetHum
+			viewBtn.Text = "Viewing"
+			viewBtn.BackgroundColor3 = Color3.fromRGB(45, 170, 75)
+			showToast("Spectate", true, "Viewing " .. plr.DisplayName)
+		end
+	end)
+ 
+	playerRowMap[plr] = { row = row, viewBtn = viewBtn, searchEntry = searchEntry }
+end
+ 
+for _, plr in ipairs(Players:GetPlayers()) do addPlayerRow(plr) end
+trackConn(Players.PlayerAdded:Connect(addPlayerRow))
+trackConn(Players.PlayerRemoving:Connect(function(plr)
+	if spectatingPlayer == plr then stopSpectating() end
+	local data = playerRowMap[plr]
+	if data then
+		local idx = table.find(searchableItems, data.searchEntry)
+		if idx then table.remove(searchableItems, idx) end
+		data.row:Destroy()
+		playerRowMap[plr] = nil
+	end
+end))
+local walkSpeedEnabled, customWalkSpeed = false, 16
+local jumpPowerEnabled, customJumpPower = false, 50
+local infJumpEnabled = false
+local gravityEnabled, customGravity = false, 196.2
+local defaultGravity = Workspace.Gravity
+local flyEnabled, flySpeed = false, 60
+local freecamEnabled, freecamPos, freecamAngles = false, Vector3.zero, Vector2.zero
+local noclipEnabled, flingEnabled, antiFlingEnabled, clickTpEnabled = false, false, false, false
+local bodyGyro, bodyVelocity = nil, nil
+ 
+local function stopFly()
+	flyEnabled = false
+	if bodyGyro then bodyGyro:Destroy() bodyGyro = nil end
+	if bodyVelocity then bodyVelocity:Destroy() bodyVelocity = nil end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and not freecamEnabled then hum.PlatformStand = false end
+end
+ 
+local function startFly()
+	if freecamEnabled and toggleSetters.Freecam then toggleSetters.Freecam(false, true) end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return end
+	flyEnabled = true hum.PlatformStand = true
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.P = 9e4 bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9) bodyGyro.CFrame = root.CFrame bodyGyro.Parent = root
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9) bodyVelocity.Velocity = Vector3.zero bodyVelocity.Parent = root
+end
+ 
+local function setFreecam(on)
+	freecamEnabled = on
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if on then
+		if flyEnabled and toggleSetters.Fly then toggleSetters.Fly(false, true) end
+		freecamPos = camera.CFrame.Position
+		local rx, ry = camera.CFrame:ToEulerAnglesYXZ()
+		freecamAngles = Vector2.new(rx, ry)
+		camera.CameraType = Enum.CameraType.Scriptable
+		if root then root.Anchored = true end
+	else
+		camera.CameraType = Enum.CameraType.Custom
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		if root then root.Anchored = false end
+	end
+end
+ 
+local toggleWalkSpeed = createToggle(movementPage, "WalkSpeed", "Custom WalkSpeed", function(on)
+	walkSpeedEnabled = on
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.WalkSpeed = on and customWalkSpeed or 16 end
+end)
+local setWalkSlider = createSlider(movementPage, "WalkSpeed (1 - 1000)", 1, 1000, 16, false, function(v)
+	customWalkSpeed = v
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if walkSpeedEnabled and hum then hum.WalkSpeed = v end
+end)
+ 
+local toggleJumpPower = createToggle(movementPage, "JumpPower", "Custom JumpPower", function(on)
+	jumpPowerEnabled = on
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.UseJumpPower = true hum.JumpPower = on and customJumpPower or 50 end
+end)
+local setJumpSlider = createSlider(movementPage, "JumpPower (1 - 1000)", 1, 1000, 50, false, function(v)
+	customJumpPower = v
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if jumpPowerEnabled and hum then hum.UseJumpPower = true hum.JumpPower = v end
+end)
+ 
+local toggleInfJump = createToggle(movementPage, "InfJump", "Infinite Jump", function(on) infJumpEnabled = on end)
+ 
+local toggleGravity = createToggle(movementPage, "Gravity", "Custom Gravity", function(on)
+	gravityEnabled = on
+	Workspace.Gravity = on and customGravity or defaultGravity
+end)
+local setGravitySlider = createSlider(movementPage, "Gravity (1 - 196.2)", 1, 196.2, 196.2, true, function(v)
+	customGravity = v
+	if gravityEnabled then Workspace.Gravity = v end
+end)
+ 
+local toggleFly = createToggle(movementPage, "Fly", "Fly Mode", function(on) if on then startFly() else stopFly() end end)
+local setFlySlider = createSlider(movementPage, "Fly Speed (1 - 1000)", 1, 1000, 60, false, function(v) flySpeed = v end)
+local toggleFreecam = createToggle(movementPage, "Freecam", "Freecam", setFreecam)
+ 
+local toggleNoclip = createToggle(movementPage, "Noclip", "Noclip", function(on)
+	noclipEnabled = on
+	if not on and player.Character then
+		for _, p in ipairs(player.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = true end end
+	end
+end)
+ 
+local toggleFling = createToggle(movementPage, "Fling", "Fling Mode", function(on)
+	flingEnabled = on
+	if on and antiFlingEnabled and toggleSetters.AntiFling then toggleSetters.AntiFling(false, true) end
+end)
+local toggleAntiFling = createToggle(movementPage, "AntiFling", "Anti-Fling", function(on)
+	antiFlingEnabled = on
+	if on and flingEnabled and toggleSetters.Fling then toggleSetters.Fling(false, true) end
+end)
+local toggleClickTp = createToggle(movementPage, "ClickTP", "Click-TP (Alt + Click)", function(on) clickTpEnabled = on end)
+local waypointCount = 0
+local savedWaypoints = {}
+ 
+local wpNameBox = Instance.new("TextBox")
+wpNameBox.Size = UDim2.new(1, -6, 0, 36)
+wpNameBox.BackgroundColor3 = Color3.fromRGB(33, 35, 46)
+wpNameBox.TextColor3 = Color3.new(1, 1, 1)
+wpNameBox.PlaceholderText = "Enter custom waypoint name (e.g. Base, Shop)..."
+wpNameBox.PlaceholderColor3 = Color3.fromRGB(150, 155, 175)
+wpNameBox.Font = Enum.Font.GothamSemibold
+wpNameBox.TextSize = 12
+wpNameBox.Text = ""
+wpNameBox.ClearTextOnFocus = false
+wpNameBox.Parent = waypointsPage
+Instance.new("UICorner", wpNameBox).CornerRadius = UDim.new(0, 8)
+local wpPad = Instance.new("UIPadding")
+wpPad.PaddingLeft = UDim.new(0, 10) wpPad.PaddingRight = UDim.new(0, 10) wpPad.Parent = wpNameBox
+ 
+local function createWaypointEntry(customName, cframePos)
+	waypointCount += 1
+	local wpName = (customName and customName ~= "") and customName or ("Waypoint #" .. tostring(waypointCount))
+ 
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 44) row.BackgroundColor3 = Color3.fromRGB(33, 35, 46) row.Parent = waypointsPage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+	local searchEntry = { frame = row, originalParent = waypointsPage, searchText = ("waypoint tp teleport " .. wpName):lower() }
+	table.insert(searchableItems, searchEntry)
+ 
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Size = UDim2.new(1, -152, 0, 20) titleLbl.Position = UDim2.new(0, 10, 0, 4) titleLbl.BackgroundTransparency = 1
+	titleLbl.Text = wpName titleLbl.TextColor3 = Color3.fromRGB(240, 242, 255)
+	titleLbl.Font = Enum.Font.GothamBold titleLbl.TextSize = 12 titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd titleLbl.Parent = row
+ 
+	local coordLbl = Instance.new("TextLabel")
+	coordLbl.Size = UDim2.new(1, -152, 0, 16) coordLbl.Position = UDim2.new(0, 10, 0, 23) coordLbl.BackgroundTransparency = 1
+	coordLbl.Text = string.format("X: %d  Y: %d  Z: %d", math.floor(cframePos.X), math.floor(cframePos.Y), math.floor(cframePos.Z))
+	coordLbl.TextColor3 = Color3.fromRGB(155, 165, 190) coordLbl.Font = Enum.Font.GothamSemibold coordLbl.TextSize = 10
+	coordLbl.TextXAlignment = Enum.TextXAlignment.Left coordLbl.Parent = row
+ 
+	local storedCFrame = cframePos
+ 
+	local tpBtn = Instance.new("TextButton")
+	tpBtn.Size = UDim2.new(0, 44, 0, 28) tpBtn.Position = UDim2.new(1, -144, 0.5, -14)
+	tpBtn.TextColor3 = Color3.new(1, 1, 1) tpBtn.Font = Enum.Font.GothamBold tpBtn.TextSize = 11 tpBtn.Text = "TP" tpBtn.Parent = row
+	Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 6)
+	registerTheme(tpBtn, "BackgroundColor3")
+	tpBtn.MouseButton1Click:Connect(function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and storedCFrame then root.CFrame = storedCFrame showToast("Waypoint", true, "Teleported to " .. wpName) end
+	end)
+ 
+	local setBtn = Instance.new("TextButton")
+	setBtn.Size = UDim2.new(0, 44, 0, 28) setBtn.Position = UDim2.new(1, -96, 0.5, -14)
+	setBtn.BackgroundColor3 = Color3.fromRGB(52, 58, 76) setBtn.TextColor3 = Color3.new(1, 1, 1)
+	setBtn.Font = Enum.Font.GothamBold setBtn.TextSize = 11 setBtn.Text = "Set" setBtn.Parent = row
+	Instance.new("UICorner", setBtn).CornerRadius = UDim.new(0, 6)
+	setBtn.MouseButton1Click:Connect(function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			storedCFrame = root.CFrame
+			coordLbl.Text = string.format("X: %d  Y: %d  Z: %d", math.floor(storedCFrame.X), math.floor(storedCFrame.Y), math.floor(storedCFrame.Z))
+			showToast("Waypoint", true, "Updated " .. wpName)
+		end
+	end)
+ 
+	local delBtn = Instance.new("TextButton")
+	delBtn.Size = UDim2.new(0, 42, 0, 28) delBtn.Position = UDim2.new(1, -48, 0.5, -14)
+	delBtn.BackgroundColor3 = Color3.fromRGB(180, 45, 45) delBtn.TextColor3 = Color3.new(1, 1, 1)
+	delBtn.Font = Enum.Font.GothamBold delBtn.TextSize = 11 delBtn.Text = "Del" delBtn.Parent = row
+	Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 6)
+	delBtn.MouseButton1Click:Connect(function()
+		local idx = table.find(searchableItems, searchEntry)
+		if idx then table.remove(searchableItems, idx) end
+		savedWaypoints[wpName] = nil row:Destroy()
+		showToast("Waypoint", false, "Deleted " .. wpName)
+	end)
+ 
+	savedWaypoints[wpName] = row
+end
+ 
+createActionButton(waypointsPage, "+ Create Custom Waypoint", Color3.fromRGB(45, 165, 95), function()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local typed = wpNameBox.Text:match("^%s*(.-)%s*$")
+	createWaypointEntry(typed, root.CFrame)
+	wpNameBox.Text = ""
+	showToast("Waypoint", true, "Saved new waypoint!")
+end)
+ 
+createActionButton(waypointsPage, "Clear All Waypoints", Color3.fromRGB(185, 65, 65), function()
+	for _, row in pairs(savedWaypoints) do if row then row:Destroy() end end
+	table.clear(savedWaypoints) waypointCount = 0
+	showToast("Waypoints", false, "Cleared all waypoints")
+end)
+local fullbrightEnabled, xrayEnabled, tracersEnabled, infInteractEnabled, espEnabled = false, false, false, false, false
+local xrayTransparency = 0.7
+local originalPrompts, espTags, tracerLines = {}, {}, {}
+local savedLighting = {
+	Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime,
+	FogEnd = Lighting.FogEnd, GlobalShadows = Lighting.GlobalShadows, Ambient = Lighting.Ambient,
+}
+ 
+local function setFullbright(on)
+	fullbrightEnabled = on
+	if on then
+		Lighting.Brightness = 2 Lighting.ClockTime = 14 Lighting.FogEnd = 100000
+		Lighting.GlobalShadows = false Lighting.Ambient = Color3.fromRGB(185, 185, 185)
+	else
+		Lighting.Brightness = savedLighting.Brightness Lighting.ClockTime = savedLighting.ClockTime
+		Lighting.FogEnd = savedLighting.FogEnd Lighting.GlobalShadows = savedLighting.GlobalShadows Lighting.Ambient = savedLighting.Ambient
+	end
+end
+local toggleFullbright = createToggle(visualPage, "Fullbright", "Fullbright & No Fog", setFullbright)
+ 
+local setTimeSlider = createSlider(visualPage, "Time of Day (0 - 24)", 0, 24, 14, true, function(v)
+	Lighting.ClockTime = v
+end)
+ 
+local function applyXray(on)
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("BasePart") and not obj:IsDescendantOf(player.Character or Workspace) then
+			local isPlayerChar = false
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr.Character and obj:IsDescendantOf(plr.Character) then isPlayerChar = true break end
+			end
+			if not isPlayerChar then obj.LocalTransparencyModifier = on and xrayTransparency or 0 end
+		end
+	end
+end
+local toggleXray = createToggle(visualPage, "XRay", "X-Ray Walls", function(on) xrayEnabled = on applyXray(on) end)
+local setXraySlider = createSlider(visualPage, "X-Ray Transparency (0.1 - 0.9)", 0.1, 0.9, 0.7, true, function(v)
+	xrayTransparency = v
+	if xrayEnabled then applyXray(true) end
+end)
+ 
+local function configurePrompt(p)
+	if not p:IsA("ProximityPrompt") then return end
+	if not originalPrompts[p] then
+		originalPrompts[p] = { HoldDuration = p.HoldDuration, MaxActivationDistance = p.MaxActivationDistance }
+		p.Destroying:Connect(function() originalPrompts[p] = nil end)
+	end
+	if infInteractEnabled then p.HoldDuration = 0 p.MaxActivationDistance = math.huge
+	elseif originalPrompts[p] then p.HoldDuration = originalPrompts[p].HoldDuration p.MaxActivationDistance = originalPrompts[p].MaxActivationDistance end
+end
+local toggleInfInteract = createToggle(visualPage, "InfInteract", "Inf Interact", function(on)
+	infInteractEnabled = on
+	for _, obj in ipairs(Workspace:GetDescendants()) do configurePrompt(obj) end
+end)
+trackConn(Workspace.DescendantAdded:Connect(configurePrompt))
+ 
+local function clearTracers()
+	for _, line in pairs(tracerLines) do if line then line:Destroy() end end
+	table.clear(tracerLines)
+end
+local toggleTracers = createToggle(visualPage, "Tracers", "ESP Tracers", function(on) tracersEnabled = on if not on then clearTracers() end end)
+ 
+local function applyEsp(plr, char)
+	if not char or plr == player then return end
+	local hl, tag = char:FindFirstChild("KasperESPHighlight"), char:FindFirstChild("KasperESPTag")
+	if espEnabled then
+		if not hl then
+			hl = Instance.new("Highlight") hl.Name = "KasperESPHighlight" hl.Adornee = char
+			hl.FillColor = plr.TeamColor and plr.TeamColor.Color or Color3.fromRGB(100, 175, 255)
+			hl.FillTransparency = 0.65 hl.OutlineColor = Color3.new(1, 1, 1) hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop hl.Parent = char
+		end
+		local head = char:FindFirstChild("Head")
+		if head and not tag then
+			tag = Instance.new("BillboardGui") tag.Name = "KasperESPTag" tag.Adornee = head tag.Size = UDim2.new(0, 190, 0, 34)
+			tag.StudsOffset = Vector3.new(0, 2.8, 0) tag.AlwaysOnTop = true tag.Parent = char
+			local txt = Instance.new("TextLabel") txt.Name = "InfoLabel" txt.Size = UDim2.new(1, 0, 1, 0) txt.BackgroundTransparency = 1
+			txt.Text = plr.DisplayName txt.TextColor3 = Color3.new(1, 1, 1) txt.TextStrokeTransparency = 0.2
+			txt.Font = Enum.Font.GothamBold txt.TextSize = 12 txt.Parent = tag
+			espTags[plr] = { label = txt, char = char }
+		end
+	else
+		if hl then hl:Destroy() end if tag then tag:Destroy() end espTags[plr] = nil
+	end
+end
+ 
+local toggleEsp = createToggle(visualPage, "ESP", "Player ESP (HP + Dist)", function(on)
+	espEnabled = on
+	if not on then table.clear(espTags) end
+	for _, plr in ipairs(Players:GetPlayers()) do if plr ~= player and plr.Character then applyEsp(plr, plr.Character) end end
+end)
+for _, plr in ipairs(Players:GetPlayers()) do if plr ~= player then trackConn(plr.CharacterAdded:Connect(function(c) task.wait(0.1) applyEsp(plr, c) end)) end end
+trackConn(Players.PlayerAdded:Connect(function(plr) trackConn(plr.CharacterAdded:Connect(function(c) task.wait(0.1) applyEsp(plr, c) end)) end))
+trackConn(Players.PlayerRemoving:Connect(function(plr)
+	espTags[plr] = nil
+	if tracerLines[plr] then tracerLines[plr]:Destroy() tracerLines[plr] = nil end
+end))
+local antiAfkEnabled = false
+local toggleAntiAfk = createToggle(settingsPage, "AntiAFK", "Anti-AFK", function(on) antiAfkEnabled = on end)
+trackConn(player.Idled:Connect(function()
+	if not antiAfkEnabled then return end
+	pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end)
+end))
+ 
+local setFpsSlider = createSlider(settingsPage, "FPS Cap (30 - 240)", 30, 240, 60, false, function(v)
+	if setfpscap then pcall(function() setfpscap(v) end) end
+end)
+ 
+local toastRow = Instance.new("Frame")
+toastRow.Size = UDim2.new(1, -6, 0, 40) toastRow.BackgroundColor3 = Color3.fromRGB(33, 35, 46) toastRow.Parent = settingsPage
+Instance.new("UICorner", toastRow).CornerRadius = UDim.new(0, 8)
+table.insert(searchableItems, { frame = toastRow, originalParent = settingsPage, searchText = "toast notifications popup" })
+local toastLbl = Instance.new("TextLabel")
+toastLbl.Size = UDim2.new(1, -95, 1, 0) toastLbl.Position = UDim2.new(0, 12, 0, 0) toastLbl.BackgroundTransparency = 1
+toastLbl.Text = "Toast Notifications" toastLbl.TextColor3 = Color3.fromRGB(235, 238, 250) toastLbl.Font = Enum.Font.GothamSemibold toastLbl.TextSize = 13 toastLbl.TextXAlignment = Enum.TextXAlignment.Left toastLbl.Parent = toastRow
+local toastBtn = Instance.new("TextButton")
+toastBtn.Size = UDim2.new(0, 74, 0, 28) toastBtn.Position = UDim2.new(1, -82, 0.5, -14)
+toastBtn.BackgroundColor3 = Color3.fromRGB(45, 170, 75) toastBtn.TextColor3 = Color3.new(1, 1, 1)
+toastBtn.Font = Enum.Font.GothamBold toastBtn.TextSize = 12 toastBtn.Text = "ON" toastBtn.Parent = toastRow
+Instance.new("UICorner", toastBtn).CornerRadius = UDim.new(0, 6)
+toastBtn.MouseButton1Click:Connect(function()
+	toastEnabled = not toastEnabled
+	toastBtn.Text = toastEnabled and "ON" or "OFF"
+	toastBtn.BackgroundColor3 = toastEnabled and Color3.fromRGB(45, 170, 75) or Color3.fromRGB(180, 45, 45)
+end)
+ 
+local themeIdx = 1
+local function applyTheme(color)
+	currentAccent = color
+	for _, entry in ipairs(themedElements) do
+		if entry.inst and entry.inst.Parent then entry.inst[entry.prop] = color end
+	end
+	if not searchPage.Visible and tabs[activeTabName] then tabs[activeTabName].button.BackgroundColor3 = color end
+end
+ 
+local themeBtn = createActionButton(settingsPage, "Theme Color: Cyber Blue", currentAccent, function(btn)
+	themeIdx = (themeIdx % #THEMES) + 1
+	local chosen = THEMES[themeIdx]
+	btn.Text = "Theme Color: " .. chosen.name
+	btn.BackgroundColor3 = chosen.color
+	applyTheme(chosen.color)
+end)
+ 
+createActionButton(settingsPage, "Rejoin Current Server", Color3.fromRGB(45, 130, 215), function(btn)
+	btn.Text = "Rejoining..."
+	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+end)
+ 
+createActionButton(settingsPage, "Reset All to Default", Color3.fromRGB(185, 120, 35), function()
+	setWalkSlider(16) setJumpSlider(50) setGravitySlider(196.2) setFlySlider(60) setXraySlider(0.7) setFpsSlider(60)
+	for _, setFn in pairs(toggleSetters) do setFn(false, true) end
+	stopSpectating() clearTracers() applyXray(false) Workspace.Gravity = defaultGravity
+	keybinds = table.clone(DEFAULT_KEYBINDS)
+	for action, btn in pairs(keybindButtons) do
+		btn.Text = getKeyDisplay(keybinds[action]) btn.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+		if toggleLabels[action] then toggleLabels[action].label.Text = string.format("%s [%s]", toggleLabels[action].baseText, getKeyDisplay(keybinds[action])) end
+	end
+	themeIdx = 1 themeBtn.Text = "Theme Color: Cyber Blue" themeBtn.BackgroundColor3 = THEMES[1].color applyTheme(THEMES[1].color)
+	updateHintText()
+end)
+ 
+createActionButton(settingsPage, "Unload Script", Color3.fromRGB(185, 45, 45), function()
+	for _, setFn in pairs(toggleSetters) do setFn(false, true) end
+	stopFly() setFreecam(false) setFullbright(false) stopSpectating() clearTracers() applyXray(false) Workspace.Gravity = defaultGravity
+	for _, conn in ipairs(connections) do if conn.Connected then conn:Disconnect() end end
+	table.clear(connections)
+	if screenGui then screenGui:Destroy() end
+end)
+ 
+local bindOrder = {
+	{ key = "Menu", label = "Open / Close Menu" },
+	{ key = "WalkSpeed", label = "Custom WalkSpeed" },
+	{ key = "JumpPower", label = "Custom JumpPower" },
+	{ key = "InfJump", label = "Infinite Jump" },
+	{ key = "Gravity", label = "Custom Gravity" },
+	{ key = "Fly", label = "Fly Mode" },
+	{ key = "Freecam", label = "Freecam" },
+	{ key = "Noclip", label = "Noclip" },
+	{ key = "Fling", label = "Fling Mode" },
+	{ key = "AntiFling", label = "Anti-Fling" },
+	{ key = "ClickTP", label = "Click-TP" },
+	{ key = "Fullbright", label = "Fullbright & No Fog" },
+	{ key = "XRay", label = "X-Ray Walls" },
+	{ key = "Tracers", label = "ESP Tracers" },
+	{ key = "InfInteract", label = "Inf Interact" },
+	{ key = "ESP", label = "Player ESP" },
+	{ key = "AntiAFK", label = "Anti-AFK" },
+}
+ 
+for _, info in ipairs(bindOrder) do
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 36) row.BackgroundColor3 = Color3.fromRGB(33, 35, 46) row.Parent = settingsPage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -115, 1, 0) lbl.Position = UDim2.new(0, 12, 0, 0) lbl.BackgroundTransparency = 1
+	lbl.Text = info.label lbl.TextColor3 = Color3.fromRGB(235, 238, 250) lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 12 lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = row
+	local bindBtn = Instance.new("TextButton")
+	bindBtn.Size = UDim2.new(0, 96, 0, 26) bindBtn.Position = UDim2.new(1, -104, 0.5, -13)
+	bindBtn.BackgroundColor3 = Color3.fromRGB(48, 52, 68) bindBtn.TextColor3 = Color3.fromRGB(115, 185, 255)
+	bindBtn.Font = Enum.Font.GothamBold bindBtn.TextSize = 11 bindBtn.Text = getKeyDisplay(keybinds[info.key]) bindBtn.Parent = row
+	Instance.new("UICorner", bindBtn).CornerRadius = UDim.new(0, 6)
+	keybindButtons[info.key] = bindBtn
+	bindBtn.MouseButton1Click:Connect(function()
+		if listeningAction and keybindButtons[listeningAction] then
+			keybindButtons[listeningAction].Text = getKeyDisplay(keybinds[listeningAction])
+			keybindButtons[listeningAction].BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+		end
+		listeningAction = info.key bindBtn.Text = "Press key..." bindBtn.BackgroundColor3 = Color3.fromRGB(190, 130, 35)
+	end)
+end
+trackConn(UserInputService.JumpRequest:Connect(function()
+	if not infJumpEnabled then return end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+end))
+ 
+trackConn(mouse.Button1Down:Connect(function()
+	if not clickTpEnabled then return end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt) or UserInputService:IsKeyDown(Enum.KeyCode.RightAlt) then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and mouse.Hit then
+			root.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+			showToast("Click-TP", true, "Teleported to cursor!")
+		end
+	end
+end))
+ 
+trackConn(UserInputService.InputChanged:Connect(function(input)
+	if freecamEnabled and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Delta
+		freecamAngles = Vector2.new(math.clamp(freecamAngles.X - delta.Y * 0.004, -1.5, 1.5), freecamAngles.Y - delta.X * 0.004)
+	end
+end))
+ 
+local startTime, frameCount, lastStatUpdate = os.clock(), 0, os.clock()
+trackConn(RunService.RenderStepped:Connect(function(dt)
+	frameCount += 1
+	local now = os.clock()
+	if now - lastStatUpdate >= 0.5 then
+		local fps = math.floor(frameCount / (now - lastStatUpdate) + 0.5)
+		fpsValueLbl.Text = tostring(fps) .. " FPS"
+		fpsValueLbl.TextColor3 = fps >= 50 and Color3.fromRGB(70, 210, 110) or (fps >= 30 and Color3.fromRGB(240, 190, 65) or Color3.fromRGB(235, 75, 75))
+		local ok, pingVal = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+		local pingMs = ok and math.floor(pingVal + 0.5) or math.floor(player:GetNetworkPing() * 1000 + 0.5)
+		pingValueLbl.Text = tostring(pingMs) .. " ms"
+		pingValueLbl.TextColor3 = pingMs <= 100 and Color3.fromRGB(70, 210, 110) or (pingMs <= 200 and Color3.fromRGB(240, 190, 65) or Color3.fromRGB(235, 75, 75))
+		local elapsed = math.floor(now - startTime)
+		sessionValueLbl.Text = string.format("%02d:%02d", math.floor(elapsed / 60), elapsed % 60)
+		playersValueLbl.Text = tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers)
+ 
+		if espEnabled then
+			local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			for plr, data in pairs(espTags) do
+				local c = plr.Character
+				local r = c and c:FindFirstChild("HumanoidRootPart")
+				local h = c and c:FindFirstChildOfClass("Humanoid")
+				if data.label and data.label.Parent and r then
+					local dist = myRoot and math.floor((myRoot.Position - r.Position).Magnitude + 0.5) or 0
+					local hp = h and math.floor(h.Health + 0.5) or 0
+					data.label.Text = string.format("%s\n[%dm | %d HP]", plr.DisplayName, dist, hp)
+				end
+			end
+		end
+		frameCount, lastStatUpdate = 0, now
+	end
+ 
+	if tracersEnabled then
+		local vp = camera.ViewportSize
+		local origin = Vector2.new(vp.X / 2, vp.Y - 12)
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= player then
+				local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+				local line = tracerLines[plr]
+				if r then
+					local pos, onScreen = camera:WorldToViewportPoint(r.Position)
+					if onScreen and pos.Z > 0 then
+						if not line then
+							line = Instance.new("Frame") line.BorderSizePixel = 0 line.AnchorPoint = Vector2.new(0.5, 0.5)
+							line.BackgroundColor3 = currentAccent line.Parent = screenGui
+							tracerLines[plr] = line
+						end
+						local target = Vector2.new(pos.X, pos.Y)
+						local diff = target - origin
+						line.Visible = true
+						line.Size = UDim2.new(0, diff.Magnitude, 0, 2)
+						line.Position = UDim2.new(0, (origin.X + target.X) / 2, 0, (origin.Y + target.Y) / 2)
+						line.Rotation = math.deg(math.atan2(diff.Y, diff.X))
+					elseif line then line.Visible = false end
+				elseif line then line.Visible = false end
+			end
+		end
+	end
+ 
+	if freecamEnabled then
+		UserInputService.MouseBehavior = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) and Enum.MouseBehavior.LockCurrentPosition or Enum.MouseBehavior.Default
+		local rot = CFrame.fromEulerAnglesYXZ(freecamAngles.X, freecamAngles.Y, 0)
+		local move = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += rot.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= rot.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += rot.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= rot.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move -= Vector3.new(0, 1, 0) end
+		if move.Magnitude > 0 then freecamPos += move.Unit * flySpeed * dt end
+		camera.CFrame = CFrame.new(freecamPos) * rot
+	elseif flyEnabled and bodyGyro and bodyVelocity then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not root then stopFly() return end
+		local camCF, dir = camera.CFrame, Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camCF.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camCF.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camCF.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camCF.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then dir -= Vector3.new(0, 1, 0) end
+		if dir.Magnitude > 0 then dir = dir.Unit * flySpeed end
+		bodyGyro.CFrame = camCF bodyVelocity.Velocity = dir
+	end
+end))
+ 
+trackConn(RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not root then return end
+ 
+	if flingEnabled then
+		for _, p in ipairs(char:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide = false end
+		end
+		root.CanCollide = true
+		local vel = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = vel * 10000 + Vector3.new(0, 10000, 0)
+		RunService.RenderStepped:Wait()
+		if root and root.Parent then root.AssemblyLinearVelocity = vel end
+		root.AssemblyAngularVelocity = Vector3.new(0, 9e4, 0)
+	elseif noclipEnabled then
+		for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+	end
+ 
+	if antiFlingEnabled then
+		for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.AssemblyAngularVelocity = Vector3.zero end end
+	end
+ 
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		if walkSpeedEnabled and hum.WalkSpeed ~= customWalkSpeed then hum.WalkSpeed = customWalkSpeed end
+		if jumpPowerEnabled then hum.UseJumpPower = true if hum.JumpPower ~= customJumpPower then hum.JumpPower = customJumpPower end end
+	end
+	if gravityEnabled and Workspace.Gravity ~= customGravity then Workspace.Gravity = customGravity end
+end))
+ 
+trackConn(UserInputService.InputBegan:Connect(function(i, gp)
+	if listeningAction then
+		local action, btn = listeningAction, keybindButtons[listeningAction]
+		if i.KeyCode == Enum.KeyCode.Backspace then
+			keybinds[action] = nil listeningAction = nil btn.Text = "None" btn.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+		elseif ALLOWED_KEYS[i.KeyCode] then
+			keybinds[action] = i.KeyCode listeningAction = nil btn.Text = ALLOWED_KEYS[i.KeyCode] btn.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+		else return end
+		if action == "Menu" then updateHintText()
+		elseif toggleLabels[action] then toggleLabels[action].label.Text = string.format("%s [%s]", toggleLabels[action].baseText, getKeyDisplay(keybinds[action])) end
+		return
+	end
+	if keybinds.Menu and i.KeyCode == keybinds.Menu then
+		if loaderFrame and loaderFrame.Parent then return end
+		menuVisible = not menuVisible mainFrame.Visible = menuVisible updateHintText() return
+	end
+	if gp then return end
+	if keybinds.WalkSpeed and i.KeyCode == keybinds.WalkSpeed then toggleWalkSpeed()
+	elseif keybinds.JumpPower and i.KeyCode == keybinds.JumpPower then toggleJumpPower()
+	elseif keybinds.InfJump and i.KeyCode == keybinds.InfJump then toggleInfJump()
+	elseif keybinds.Gravity and i.KeyCode == keybinds.Gravity then toggleGravity()
+	elseif keybinds.Fly and i.KeyCode == keybinds.Fly then toggleFly()
+	elseif keybinds.Freecam and i.KeyCode == keybinds.Freecam then toggleFreecam()
+	elseif keybinds.Noclip and i.KeyCode == keybinds.Noclip then toggleNoclip()
+	elseif keybinds.Fling and i.KeyCode == keybinds.Fling then toggleFling()
+	elseif keybinds.AntiFling and i.KeyCode == keybinds.AntiFling then toggleAntiFling()
+	elseif keybinds.ClickTP and i.KeyCode == keybinds.ClickTP then toggleClickTp()
+	elseif keybinds.Fullbright and i.KeyCode == keybinds.Fullbright then toggleFullbright()
+	elseif keybinds.XRay and i.KeyCode == keybinds.XRay then toggleXray()
+	elseif keybinds.Tracers and i.KeyCode == keybinds.Tracers then toggleTracers()
+	elseif keybinds.InfInteract and i.KeyCode == keybinds.InfInteract then toggleInfInteract()
+	elseif keybinds.ESP and i.KeyCode == keybinds.ESP then toggleEsp()
+	elseif keybinds.AntiAFK and i.KeyCode == keybinds.AntiAFK then toggleAntiAfk() end
+end))
+ 
+task.spawn(function()
+	local fi = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(loaderFrame, fi, { BackgroundTransparency = 0.05 }):Play()
+	TweenService:Create(loaderStroke, fi, { Transparency = 0 }):Play()
+	TweenService:Create(brandTitle, fi, { TextTransparency = 0 }):Play()
+	TweenService:Create(statusText, fi, { TextTransparency = 0 }):Play()
+	TweenService:Create(barBg, fi, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(barFill, fi, { BackgroundTransparency = 0 }):Play()
+	task.wait(0.3) statusText.Text = "Loading Players, Fling & Waypoints..."
+	TweenService:Create(barFill, TweenInfo.new(0.5), { Size = UDim2.new(0.6, 0, 1, 0) }):Play()
+	task.wait(0.55) statusText.Text = "Loading X-Ray, Search & Waypoints..."
+	TweenService:Create(barFill, TweenInfo.new(0.45), { Size = UDim2.new(1, 0, 1, 0) }):Play()
+	task.wait(0.5)
+	local fo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(loaderFrame, fo, { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(loaderStroke, fo, { Transparency = 1 }):Play()
+	TweenService:Create(brandTitle, fo, { TextTransparency = 1 }):Play()
+	TweenService:Create(statusText, fo, { TextTransparency = 1 }):Play()
+	TweenService:Create(barBg, fo, { BackgroundTransparency = 1 }):Play()
+	local last = TweenService:Create(barFill, fo, { BackgroundTransparency = 1 })
+	last:Play() last.Completed:Wait()
+	loaderFrame:Destroy() menuVisible = true mainFrame.Visible = true hintLabel.Visible = true
+end)
