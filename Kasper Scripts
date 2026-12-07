@@ -156,7 +156,7 @@ local statusText = Instance.new("TextLabel")
 statusText.Size = UDim2.new(1, 0, 0, 20)
 statusText.Position = UDim2.new(0, 0, 0, 66)
 statusText.BackgroundTransparency = 1
-statusText.Text = "Booting Kasper Hub v4.4..."
+statusText.Text = "Booting Kasper Hub v4.5..."
 statusText.TextColor3 = Color3.fromRGB(170, 175, 195)
 statusText.TextTransparency = 1
 statusText.Font = Enum.Font.GothamSemibold
@@ -214,7 +214,7 @@ local headerTitle = Instance.new("TextLabel")
 headerTitle.Size = UDim2.new(0, 220, 1, 0)
 headerTitle.Position = UDim2.new(0, 14, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "KASPER SCRIPTS  |  v4.4"
+headerTitle.Text = "KASPER SCRIPTS  |  v4.5"
 headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextSize = 14
@@ -1551,17 +1551,64 @@ trackConn(Players.PlayerRemoving:Connect(function(plr)
 	end
 end))
 
-local chatTranslateEnabled = false
-local QUICK_GLOSSARY: { [string]: string } = {
-	hola = "hello",
-	gracias = "thanks",
-	bonjour = "hello",
-	merci = "thanks",
+local TRANSLATE_LANGS = {
+	{ code = "en", label = "English" },
+	{ code = "es", label = "Spanish" },
+	{ code = "fr", label = "French" },
+	{ code = "ja", label = "Japanese" },
+	{ code = "zh", label = "Chinese" },
 }
 
-createToggle(settingsPage, "ChatTranslate", "Chat Translator", function(on)
+local PHRASE_BANK: { { en: string, es: string, fr: string, ja: string, zh: string } } = {
+	{ en = "hello", es = "hola", fr = "bonjour", ja = "konnichiwa", zh = "nihao" },
+	{ en = "thanks", es = "gracias", fr = "merci", ja = "arigatou", zh = "xiexie" },
+	{ en = "sorry", es = "perdon", fr = "pardon", ja = "gomen", zh = "duibuqi" },
+	{ en = "yes", es = "si", fr = "oui", ja = "hai", zh = "shi" },
+	{ en = "no", es = "no", fr = "non", ja = "iie", zh = "bushi" },
+	{ en = "gg", es = "buena partida", fr = "bien joue", ja = "otsu", zh = "haoju" },
+}
+
+local chatTranslateEnabled = false
+local translateLangIdx = 1
+
+local function translatePhrase(rawText: string, targetCode: string): string?
+	local normalized = rawText:lower():match("^%s*(.-)%s*$") or ""
+	if normalized == "" then
+		return nil
+	end
+	for _, entry in ipairs(PHRASE_BANK) do
+		local matchedSource: string? = nil
+		for lang, word in pairs(entry :: { [string]: string }) do
+			if word == normalized then
+				matchedSource = lang
+				break
+			end
+		end
+		if matchedSource then
+			if matchedSource == targetCode then
+				return nil
+			end
+			return (entry :: { [string]: string })[targetCode]
+		end
+	end
+	return nil
+end
+
+createToggle(settingsPage, "ChatTranslate", "Auto-Translate Chat", function(on)
 	chatTranslateEnabled = on
 end)
+
+local translateLangBtn = createActionButton(
+	settingsPage,
+	"Translate Language: " .. TRANSLATE_LANGS[translateLangIdx].label,
+	Color3.fromRGB(48, 54, 72),
+	function(btn)
+		translateLangIdx = (translateLangIdx % #TRANSLATE_LANGS) + 1
+		local chosen = TRANSLATE_LANGS[translateLangIdx]
+		btn.Text = "Translate Language: " .. chosen.label
+		showToast("Translator", true, "Target: " .. chosen.label)
+	end
+)
 
 trackConn(TextChatService.MessageReceived:Connect(function(msg)
 	if msg.Text == "" then
@@ -1571,10 +1618,10 @@ trackConn(TextChatService.MessageReceived:Connect(function(msg)
 	addLog("CHAT", sender .. ": " .. msg.Text, Color3.fromRGB(230, 235, 250))
 
 	if chatTranslateEnabled then
-		local normalized = msg.Text:lower():match("^%s*(.-)%s*$") or ""
-		local translated = QUICK_GLOSSARY[normalized]
+		local target = TRANSLATE_LANGS[translateLangIdx]
+		local translated = translatePhrase(msg.Text, target.code)
 		if translated then
-			addLog("TL->EN", sender .. ": " .. translated, Color3.fromRGB(120, 190, 255))
+			addLog("TL->" .. target.code:upper(), sender .. ": " .. translated, Color3.fromRGB(120, 190, 255))
 			showToast("Translated", true, sender .. ": " .. translated)
 		end
 	end
@@ -1703,6 +1750,8 @@ createActionButton(settingsPage, "Reset All to Default", Color3.fromRGB(185, 120
 	keybinds = table.clone(DEFAULT_KEYBINDS)
 	keybindsByPlayer[player.UserId] = keybinds
 	refreshKeybindUI()
+	translateLangIdx = 1
+	translateLangBtn.Text = "Translate Language: " .. TRANSLATE_LANGS[1].label
 	themeIdx = 1
 	themeBtn.Text = "Theme Color: Cyber Blue"
 	themeBtn.BackgroundColor3 = THEMES[1].color
@@ -1738,7 +1787,7 @@ local bindOrder = {
 	{ key = "Tracers", label = "ESP Tracers" },
 	{ key = "InfInteract", label = "Inf Interact" },
 	{ key = "ESP", label = "Player ESP" },
-	{ key = "ChatTranslate", label = "Chat Translator" },
+	{ key = "ChatTranslate", label = "Auto-Translate Chat" },
 	{ key = "AntiAFK", label = "Anti-AFK" },
 }
 
