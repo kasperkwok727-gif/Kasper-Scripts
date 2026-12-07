@@ -8,6 +8,8 @@ local Stats = game:GetService("Stats")
 local TeleportService = game:GetService("TeleportService")
 local VirtualUser = game:GetService("VirtualUser")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
 
 local player = Players.LocalPlayer
 local isStudio = RunService:IsStudio()
@@ -67,11 +69,18 @@ local function showToast(title: string, stateOn: boolean, customText: string?)
 	if not toastEnabled or not screenGui.Parent then
 		return
 	end
+	local slot = Instance.new("Frame")
+	slot.Size = UDim2.new(1, 0, 0, 32)
+	slot.BackgroundTransparency = 1
+	slot.ClipsDescendants = false
+	slot.Parent = toastHolder
+
 	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, 0, 0, 32)
+	card.Size = UDim2.new(1, 0, 1, 0)
+	card.Position = UDim2.new(0, 36, 0, 0)
 	card.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
-	card.BackgroundTransparency = 0.1
-	card.Parent = toastHolder
+	card.BackgroundTransparency = 1
+	card.Parent = slot
 	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
 
 	local st = Instance.new("UIStroke")
@@ -80,6 +89,7 @@ local function showToast(title: string, stateOn: boolean, customText: string?)
 		elseif stateOn then Color3.fromRGB(55, 190, 95)
 		else Color3.fromRGB(200, 60, 60)
 	st.Thickness = 1.2
+	st.Transparency = 1
 	st.Parent = card
 
 	local lbl = Instance.new("TextLabel")
@@ -88,22 +98,29 @@ local function showToast(title: string, stateOn: boolean, customText: string?)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = customText or (title .. (if stateOn then ": ON" else ": OFF"))
 	lbl.TextColor3 = Color3.fromRGB(240, 242, 255)
+	lbl.TextTransparency = 1
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 12
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.Parent = card
 
-	task.delay(1.6, function()
-		if not card.Parent then
+	local popIn = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(card, popIn, { Position = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 0.1 }):Play()
+	TweenService:Create(lbl, TweenInfo.new(0.18), { TextTransparency = 0 }):Play()
+	TweenService:Create(st, TweenInfo.new(0.18), { Transparency = 0 }):Play()
+
+	task.delay(1.7, function()
+		if not slot.Parent then
 			return
 		end
-		local t = TweenService:Create(card, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
-		TweenService:Create(lbl, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-		TweenService:Create(st, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+		local fadeOut = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local t = TweenService:Create(card, fadeOut, { Position = UDim2.new(0, 20, 0, 0), BackgroundTransparency = 1 })
+		TweenService:Create(lbl, fadeOut, { TextTransparency = 1 }):Play()
+		TweenService:Create(st, fadeOut, { Transparency = 1 }):Play()
 		t:Play()
 		t.Completed:Wait()
-		card:Destroy()
+		slot:Destroy()
 	end)
 end
 
@@ -140,7 +157,7 @@ local statusText = Instance.new("TextLabel")
 statusText.Size = UDim2.new(1, 0, 0, 20)
 statusText.Position = UDim2.new(0, 0, 0, 66)
 statusText.BackgroundTransparency = 1
-statusText.Text = "Booting Kasper Hub v4.2..."
+statusText.Text = "Booting Kasper Hub v4.3..."
 statusText.TextColor3 = Color3.fromRGB(170, 175, 195)
 statusText.TextTransparency = 1
 statusText.Font = Enum.Font.GothamSemibold
@@ -198,7 +215,7 @@ local headerTitle = Instance.new("TextLabel")
 headerTitle.Size = UDim2.new(0, 220, 1, 0)
 headerTitle.Position = UDim2.new(0, 14, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "KASPER SCRIPTS  |  v4.2"
+headerTitle.Text = "KASPER SCRIPTS  |  v4.3"
 headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextSize = 14
@@ -251,9 +268,11 @@ local DEFAULT_KEYBINDS: { [string]: Enum.KeyCode? } = {
 	ClickTP = nil,
 	Fullbright = Enum.KeyCode.B,
 	XRay = Enum.KeyCode.X,
+	FPSBoost = nil,
 	Tracers = Enum.KeyCode.T,
 	InfInteract = Enum.KeyCode.P,
 	ESP = Enum.KeyCode.H,
+	ChatTranslate = nil,
 	AntiAFK = nil,
 }
 
@@ -372,7 +391,7 @@ end
 
 local function createTab(tabName: string): ScrollingFrame
 	local tabBtn = Instance.new("TextButton")
-	tabBtn.Size = UDim2.new(1, 0, 0, 32)
+	tabBtn.Size = UDim2.new(1, 0, 0, 30)
 	tabBtn.BackgroundColor3 = Color3.fromRGB(34, 36, 48)
 	tabBtn.TextColor3 = Color3.fromRGB(185, 190, 210)
 	tabBtn.Font = Enum.Font.GothamBold
@@ -408,6 +427,7 @@ local playersPage = createTab("Players")
 local movementPage = createTab("Movement")
 local waypointsPage = createTab("Waypoints")
 local visualPage = createTab("Visuals & World")
+local logsPage = createTab("Logs")
 local settingsPage = createTab("Settings")
 switchToTab("Home")
 
@@ -713,6 +733,57 @@ local function createSlider(
 	return applyValue
 end
 
+local logEntries: { { row: Frame, searchEntry: SearchEntry } } = {}
+local MAX_LOGS = 120
+
+local function addLog(tag: string, message: string, accent: Color3)
+	local stamp = os.date("%H:%M:%S")
+	local fullText = string.format("[%s] [%s] %s", stamp, tag, message)
+
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 34)
+	row.BackgroundColor3 = Color3.fromRGB(33, 35, 46)
+	row.Parent = logsPage
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 1, 0)
+	lbl.Position = UDim2.new(0, 8, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = fullText
+	lbl.TextColor3 = accent
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 11
+	lbl.TextWrapped = true
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local searchEntry: SearchEntry = {
+		frame = row,
+		originalParent = logsPage,
+		searchText = fullText:lower(),
+	}
+	table.insert(searchableItems, searchEntry)
+	table.insert(logEntries, { row = row, searchEntry = searchEntry })
+
+	if #logEntries > MAX_LOGS then
+		local oldest = table.remove(logEntries, 1)
+		if oldest then
+			removeSearchEntry(oldest.searchEntry)
+			oldest.row:Destroy()
+		end
+	end
+end
+
+createActionButton(logsPage, "Clear Logs", Color3.fromRGB(185, 65, 65), function()
+	for _, entry in ipairs(logEntries) do
+		removeSearchEntry(entry.searchEntry)
+		entry.row:Destroy()
+	end
+	table.clear(logEntries)
+	showToast("Logs", false, "Cleared logs")
+end)
+
 local spectatingPlayer: Player? = nil
 local playerRowMap: { [Player]: { row: Frame, viewBtn: TextButton, searchEntry: SearchEntry } } = {}
 
@@ -820,8 +891,12 @@ end
 for _, plr in ipairs(Players:GetPlayers()) do
 	addPlayerRow(plr)
 end
-trackConn(Players.PlayerAdded:Connect(addPlayerRow))
+trackConn(Players.PlayerAdded:Connect(function(plr)
+	addPlayerRow(plr)
+	addLog("JOIN", plr.DisplayName .. " (@" .. plr.Name .. ")", Color3.fromRGB(95, 215, 130))
+end))
 trackConn(Players.PlayerRemoving:Connect(function(plr)
+	addLog("LEAVE", plr.DisplayName .. " (@" .. plr.Name .. ")", Color3.fromRGB(235, 110, 110))
 	if spectatingPlayer == plr then
 		stopSpectating()
 	end
@@ -1029,8 +1104,28 @@ trackConn(player.CharacterAdded:Connect(function()
 	end
 end))
 
+local waypointBucketKey = string.format("%d_%d", player.UserId, game.PlaceId)
+local waypointRemote = ReplicatedStorage:FindFirstChild("KasperWaypointStore")
 local waypointCount = 0
-local savedWaypoints: { [string]: { row: Frame, searchEntry: SearchEntry } } = {}
+local savedWaypoints: { [string]: { name: string, row: Frame, searchEntry: SearchEntry, getCFrame: () -> CFrame } } = {}
+
+local function serializeWaypoints(): { { name: string, cf: { number } } }
+	local out = {}
+	for _, item in pairs(savedWaypoints) do
+		table.insert(out, { name = item.name, cf = { item.getCFrame():GetComponents() } })
+	end
+	return out
+end
+
+local function syncWaypoints()
+	if waypointRemote and waypointRemote:IsA("RemoteFunction") then
+		task.spawn(function()
+			pcall(function()
+				waypointRemote:InvokeServer("save", waypointBucketKey, serializeWaypoints())
+			end)
+		end)
+	end
+end
 
 local wpNameBox = Instance.new("TextBox")
 wpNameBox.Size = UDim2.new(1, -6, 0, 36)
@@ -1049,7 +1144,7 @@ wpPad.PaddingLeft = UDim.new(0, 10)
 wpPad.PaddingRight = UDim.new(0, 10)
 wpPad.Parent = wpNameBox
 
-local function createWaypointEntry(customName: string?, cframePos: CFrame)
+local function createWaypointEntry(customName: string?, cframePos: CFrame, skipSync: boolean?)
 	waypointCount += 1
 	local wpName = if customName and customName ~= "" then customName else ("Waypoint #" .. tostring(waypointCount))
 
@@ -1129,6 +1224,7 @@ local function createWaypointEntry(customName: string?, cframePos: CFrame)
 				math.floor(storedCFrame.Y),
 				math.floor(storedCFrame.Z)
 			)
+			syncWaypoints()
 			showToast("Waypoint", true, "Updated " .. wpName)
 		end
 	end)
@@ -1147,10 +1243,21 @@ local function createWaypointEntry(customName: string?, cframePos: CFrame)
 		removeSearchEntry(searchEntry)
 		savedWaypoints[key] = nil
 		row:Destroy()
+		syncWaypoints()
 		showToast("Waypoint", false, "Deleted " .. wpName)
 	end)
 
-	savedWaypoints[key] = { row = row, searchEntry = searchEntry }
+	savedWaypoints[key] = {
+		name = wpName,
+		row = row,
+		searchEntry = searchEntry,
+		getCFrame = function()
+			return storedCFrame
+		end,
+	}
+	if not skipSync then
+		syncWaypoints()
+	end
 end
 
 createActionButton(waypointsPage, "+ Create Custom Waypoint", Color3.fromRGB(45, 165, 95), function()
@@ -1171,8 +1278,24 @@ createActionButton(waypointsPage, "Clear All Waypoints", Color3.fromRGB(185, 65,
 	end
 	table.clear(savedWaypoints)
 	waypointCount = 0
+	syncWaypoints()
 	showToast("Waypoints", false, "Cleared all waypoints")
 end)
+
+if waypointRemote and waypointRemote:IsA("RemoteFunction") then
+	task.spawn(function()
+		local ok, saved = pcall(function()
+			return waypointRemote:InvokeServer("load", waypointBucketKey)
+		end)
+		if ok and type(saved) == "table" then
+			for _, item in ipairs(saved) do
+				if type(item) == "table" and type(item.cf) == "table" and #item.cf == 12 then
+					createWaypointEntry(item.name, CFrame.new(table.unpack(item.cf)), true)
+				end
+			end
+		end
+	end)
+end
 
 local xrayEnabled, tracersEnabled, infInteractEnabled, espEnabled = false, false, false, false
 local xrayTransparency = 0.7
@@ -1235,6 +1358,71 @@ local setXraySlider = createSlider(visualPage, "X-Ray Transparency (0.1 - 0.9)",
 		applyXray(true)
 	end
 end)
+
+local fpsBoostCache = {
+	materials = {} :: { [BasePart]: Enum.Material },
+	enabled = {} :: { [Instance]: boolean },
+	lighting = nil :: { GlobalShadows: boolean, EnvironmentDiffuseScale: number, EnvironmentSpecularScale: number }?,
+}
+
+local function setFpsBoost(on: boolean)
+	if on then
+		if not fpsBoostCache.lighting then
+			fpsBoostCache.lighting = {
+				GlobalShadows = Lighting.GlobalShadows,
+				EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+				EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+			}
+		end
+		Lighting.GlobalShadows = false
+		Lighting.EnvironmentDiffuseScale = 0
+		Lighting.EnvironmentSpecularScale = 0
+
+		for _, inst in ipairs(Lighting:GetChildren()) do
+			if inst:IsA("PostEffect") then
+				if fpsBoostCache.enabled[inst] == nil then
+					fpsBoostCache.enabled[inst] = inst.Enabled
+				end
+				inst.Enabled = false
+			end
+		end
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				if fpsBoostCache.materials[obj] == nil then
+					fpsBoostCache.materials[obj] = obj.Material
+				end
+				obj.Material = Enum.Material.SmoothPlastic
+			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam")
+				or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Sparkles")
+			then
+				if fpsBoostCache.enabled[obj] == nil then
+					fpsBoostCache.enabled[obj] = obj.Enabled
+				end
+				obj.Enabled = false
+			end
+		end
+	else
+		if fpsBoostCache.lighting then
+			Lighting.GlobalShadows = fpsBoostCache.lighting.GlobalShadows
+			Lighting.EnvironmentDiffuseScale = fpsBoostCache.lighting.EnvironmentDiffuseScale
+			Lighting.EnvironmentSpecularScale = fpsBoostCache.lighting.EnvironmentSpecularScale
+			fpsBoostCache.lighting = nil
+		end
+		for part, mat in pairs(fpsBoostCache.materials) do
+			if part.Parent then
+				part.Material = mat
+			end
+		end
+		for inst, wasOn in pairs(fpsBoostCache.enabled) do
+			if inst.Parent then
+				(inst :: any).Enabled = wasOn
+			end
+		end
+		table.clear(fpsBoostCache.materials)
+		table.clear(fpsBoostCache.enabled)
+	end
+end
+createToggle(visualPage, "FPSBoost", "FPS Booster", setFpsBoost)
 
 local function configurePrompt(obj: Instance)
 	if not obj:IsA("ProximityPrompt") then
@@ -1364,6 +1552,54 @@ trackConn(Players.PlayerRemoving:Connect(function(plr)
 	end
 end))
 
+local chatTranslateEnabled = false
+local targetLang = "en"
+local translateRemote = ReplicatedStorage:FindFirstChild("KasperTranslateChat")
+
+createToggle(settingsPage, "ChatTranslate", "Chat Translator", function(on)
+	chatTranslateEnabled = on
+	if on and not translateRemote then
+		showToast("Translator", true, "No server remote; using fallback")
+	end
+end)
+
+local QUICK_GLOSSARY: { [string]: string } = {
+	hola = "hello",
+	gracias = "thanks",
+	bonjour = "hello",
+	merci = "thanks",
+}
+
+local function translateText(text: string): string?
+	if translateRemote and translateRemote:IsA("RemoteFunction") then
+		local ok, res = pcall(function()
+			return translateRemote:InvokeServer(text, targetLang)
+		end)
+		if ok and typeof(res) == "string" and res ~= "" and res ~= text then
+			return res
+		end
+	end
+	return QUICK_GLOSSARY[text:lower():match("^%s*(.-)%s*$") or ""]
+end
+
+trackConn(TextChatService.MessageReceived:Connect(function(msg)
+	if msg.Text == "" then
+		return
+	end
+	local sender = if msg.TextSource then msg.TextSource.Name else "System"
+	addLog("CHAT", sender .. ": " .. msg.Text, Color3.fromRGB(230, 235, 250))
+
+	if chatTranslateEnabled then
+		task.spawn(function()
+			local translated = translateText(msg.Text)
+			if translated then
+				addLog("TL->" .. targetLang:upper(), sender .. ": " .. translated, Color3.fromRGB(120, 190, 255))
+				showToast("Translated", true, sender .. ": " .. translated)
+			end
+		end)
+	end
+end))
+
 local antiAfkEnabled = false
 createToggle(settingsPage, "AntiAFK", "Anti-AFK", function(on)
 	antiAfkEnabled = on
@@ -1451,6 +1687,7 @@ local function restoreAllWorldState()
 	end
 	stopFly()
 	setFreecam(false)
+	setFpsBoost(false)
 	setFullbright(false)
 	stopSpectating()
 	clearTracers()
@@ -1519,9 +1756,11 @@ local bindOrder = {
 	{ key = "ClickTP", label = "Click-TP" },
 	{ key = "Fullbright", label = "Fullbright & No Fog" },
 	{ key = "XRay", label = "X-Ray Walls" },
+	{ key = "FPSBoost", label = "FPS Booster" },
 	{ key = "Tracers", label = "ESP Tracers" },
 	{ key = "InfInteract", label = "Inf Interact" },
 	{ key = "ESP", label = "Player ESP" },
+	{ key = "ChatTranslate", label = "Chat Translator" },
 	{ key = "AntiAFK", label = "Anti-AFK" },
 }
 
@@ -1837,7 +2076,7 @@ task.spawn(function()
 	statusText.Text = "Loading Players, Movement & Waypoints..."
 	TweenService:Create(barFill, TweenInfo.new(0.5), { Size = UDim2.new(0.6, 0, 1, 0) }):Play()
 	task.wait(0.55)
-	statusText.Text = "Loading X-Ray, Search & Visuals..."
+	statusText.Text = "Loading FPS Boost, Logs & Translator..."
 	TweenService:Create(barFill, TweenInfo.new(0.45), { Size = UDim2.new(1, 0, 1, 0) }):Play()
 	task.wait(0.5)
 	local fo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
