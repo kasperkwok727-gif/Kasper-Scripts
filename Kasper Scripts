@@ -8,7 +8,6 @@ local Stats = game:GetService("Stats")
 local TeleportService = game:GetService("TeleportService")
 local VirtualUser = game:GetService("VirtualUser")
 local Lighting = game:GetService("Lighting")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
 local player = Players.LocalPlayer
@@ -157,7 +156,7 @@ local statusText = Instance.new("TextLabel")
 statusText.Size = UDim2.new(1, 0, 0, 20)
 statusText.Position = UDim2.new(0, 0, 0, 66)
 statusText.BackgroundTransparency = 1
-statusText.Text = "Booting Kasper Hub v4.3..."
+statusText.Text = "Booting Kasper Hub v4.4..."
 statusText.TextColor3 = Color3.fromRGB(170, 175, 195)
 statusText.TextTransparency = 1
 statusText.Font = Enum.Font.GothamSemibold
@@ -191,7 +190,7 @@ hintLabel.BackgroundTransparency = 0.2
 hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
 hintLabel.Font = Enum.Font.GothamSemibold
 hintLabel.TextSize = 13
-hintLabel.Text = "(close=left ctrl)"
+hintLabel.Text = "(close=None)"
 hintLabel.Visible = false
 hintLabel.Parent = screenGui
 Instance.new("UICorner", hintLabel).CornerRadius = UDim.new(0, 6)
@@ -215,7 +214,7 @@ local headerTitle = Instance.new("TextLabel")
 headerTitle.Size = UDim2.new(0, 220, 1, 0)
 headerTitle.Position = UDim2.new(0, 14, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "KASPER SCRIPTS  |  v4.3"
+headerTitle.Text = "KASPER SCRIPTS  |  v4.4"
 headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextSize = 14
@@ -255,30 +254,33 @@ local ALLOWED_KEYS: { [Enum.KeyCode]: string } = {
 }
 
 local DEFAULT_KEYBINDS: { [string]: Enum.KeyCode? } = {
-	Menu = Enum.KeyCode.LeftControl,
-	WalkSpeed = Enum.KeyCode.K,
-	JumpPower = Enum.KeyCode.J,
-	InfJump = Enum.KeyCode.G,
+	Menu = nil,
+	WalkSpeed = nil,
+	JumpPower = nil,
+	InfJump = nil,
 	Gravity = nil,
-	Fly = Enum.KeyCode.E,
-	Freecam = Enum.KeyCode.C,
-	Noclip = Enum.KeyCode.N,
-	Impulse = Enum.KeyCode.F,
-	AntiSpin = Enum.KeyCode.V,
+	Fly = nil,
+	Freecam = nil,
+	Noclip = nil,
+	Impulse = nil,
+	AntiSpin = nil,
 	ClickTP = nil,
-	Fullbright = Enum.KeyCode.B,
-	XRay = Enum.KeyCode.X,
+	Fullbright = nil,
+	XRay = nil,
 	FPSBoost = nil,
-	Tracers = Enum.KeyCode.T,
-	InfInteract = Enum.KeyCode.P,
-	ESP = Enum.KeyCode.H,
+	Tracers = nil,
+	InfInteract = nil,
+	ESP = nil,
 	ChatTranslate = nil,
 	AntiAFK = nil,
 }
 
 type SearchEntry = { frame: GuiObject, originalParent: Instance, searchText: string }
 
-local keybinds = table.clone(DEFAULT_KEYBINDS)
+local keybindsByPlayer: { [number]: { [string]: Enum.KeyCode? } } = {}
+local keybinds: { [string]: Enum.KeyCode? } = table.clone(DEFAULT_KEYBINDS)
+keybindsByPlayer[player.UserId] = keybinds
+
 local listeningAction: string? = nil
 local toggleLabels: { [string]: { label: TextLabel, baseText: string } } = {}
 local toggleSetters: { [string]: (boolean, boolean?) -> () } = {}
@@ -308,6 +310,38 @@ local function updateHintText()
 	local kText = getKeyDisplay(keybinds.Menu)
 	hintLabel.Text = if menuVisible then ("(close=" .. kText .. ")") else ("(open=" .. kText .. ")")
 end
+
+local function refreshKeybindUI()
+	for action, btn in pairs(keybindButtons) do
+		btn.Text = getKeyDisplay(keybinds[action])
+		btn.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+		if toggleLabels[action] then
+			toggleLabels[action].label.Text =
+				string.format("%s [%s]", toggleLabels[action].baseText, getKeyDisplay(keybinds[action]))
+		end
+	end
+	updateHintText()
+end
+
+local reopenBtn = Instance.new("TextButton")
+reopenBtn.Size = UDim2.new(0, 74, 0, 26)
+reopenBtn.Position = UDim2.new(0, 12, 1, -68)
+reopenBtn.TextColor3 = Color3.fromRGB(240, 242, 255)
+reopenBtn.Font = Enum.Font.GothamBold
+reopenBtn.TextSize = 12
+reopenBtn.Text = "Hub"
+reopenBtn.Visible = false
+reopenBtn.Parent = screenGui
+Instance.new("UICorner", reopenBtn).CornerRadius = UDim.new(0, 6)
+registerTheme(reopenBtn, "BackgroundColor3")
+reopenBtn.MouseButton1Click:Connect(function()
+	if loaderFrame.Parent then
+		return
+	end
+	menuVisible = not menuVisible
+	mainFrame.Visible = menuVisible
+	updateHintText()
+end)
 
 local dragging = false
 local dragStart: Vector3? = nil
@@ -1104,28 +1138,17 @@ trackConn(player.CharacterAdded:Connect(function()
 	end
 end))
 
+type WaypointRecord = { name: string, cf: CFrame }
 local waypointBucketKey = string.format("%d_%d", player.UserId, game.PlaceId)
-local waypointRemote = ReplicatedStorage:FindFirstChild("KasperWaypointStore")
+local waypointBuckets: { [string]: { [string]: WaypointRecord } } = {}
+local bucket = waypointBuckets[waypointBucketKey]
+if not bucket then
+	bucket = {}
+	waypointBuckets[waypointBucketKey] = bucket
+end
+
 local waypointCount = 0
-local savedWaypoints: { [string]: { name: string, row: Frame, searchEntry: SearchEntry, getCFrame: () -> CFrame } } = {}
-
-local function serializeWaypoints(): { { name: string, cf: { number } } }
-	local out = {}
-	for _, item in pairs(savedWaypoints) do
-		table.insert(out, { name = item.name, cf = { item.getCFrame():GetComponents() } })
-	end
-	return out
-end
-
-local function syncWaypoints()
-	if waypointRemote and waypointRemote:IsA("RemoteFunction") then
-		task.spawn(function()
-			pcall(function()
-				waypointRemote:InvokeServer("save", waypointBucketKey, serializeWaypoints())
-			end)
-		end)
-	end
-end
+local savedWaypoints: { [string]: { row: Frame, searchEntry: SearchEntry } } = {}
 
 local wpNameBox = Instance.new("TextBox")
 wpNameBox.Size = UDim2.new(1, -6, 0, 36)
@@ -1144,7 +1167,7 @@ wpPad.PaddingLeft = UDim.new(0, 10)
 wpPad.PaddingRight = UDim.new(0, 10)
 wpPad.Parent = wpNameBox
 
-local function createWaypointEntry(customName: string?, cframePos: CFrame, skipSync: boolean?)
+local function createWaypointEntry(customName: string?, cframePos: CFrame)
 	waypointCount += 1
 	local wpName = if customName and customName ~= "" then customName else ("Waypoint #" .. tostring(waypointCount))
 
@@ -1185,6 +1208,7 @@ local function createWaypointEntry(customName: string?, cframePos: CFrame, skipS
 
 	local storedCFrame = cframePos
 	local key = wpName .. "#" .. tostring(waypointCount)
+	bucket[key] = { name = wpName, cf = storedCFrame }
 
 	local tpBtn = Instance.new("TextButton")
 	tpBtn.Size = UDim2.new(0, 44, 0, 28)
@@ -1218,13 +1242,13 @@ local function createWaypointEntry(customName: string?, cframePos: CFrame, skipS
 		local _, _, root = getCharacterParts()
 		if root then
 			storedCFrame = root.CFrame
+			bucket[key] = { name = wpName, cf = storedCFrame }
 			coordLbl.Text = string.format(
 				"X: %d  Y: %d  Z: %d",
 				math.floor(storedCFrame.X),
 				math.floor(storedCFrame.Y),
 				math.floor(storedCFrame.Z)
 			)
-			syncWaypoints()
 			showToast("Waypoint", true, "Updated " .. wpName)
 		end
 	end)
@@ -1242,22 +1266,12 @@ local function createWaypointEntry(customName: string?, cframePos: CFrame, skipS
 	delBtn.MouseButton1Click:Connect(function()
 		removeSearchEntry(searchEntry)
 		savedWaypoints[key] = nil
+		bucket[key] = nil
 		row:Destroy()
-		syncWaypoints()
 		showToast("Waypoint", false, "Deleted " .. wpName)
 	end)
 
-	savedWaypoints[key] = {
-		name = wpName,
-		row = row,
-		searchEntry = searchEntry,
-		getCFrame = function()
-			return storedCFrame
-		end,
-	}
-	if not skipSync then
-		syncWaypoints()
-	end
+	savedWaypoints[key] = { row = row, searchEntry = searchEntry }
 end
 
 createActionButton(waypointsPage, "+ Create Custom Waypoint", Color3.fromRGB(45, 165, 95), function()
@@ -1277,25 +1291,10 @@ createActionButton(waypointsPage, "Clear All Waypoints", Color3.fromRGB(185, 65,
 		item.row:Destroy()
 	end
 	table.clear(savedWaypoints)
+	table.clear(bucket)
 	waypointCount = 0
-	syncWaypoints()
 	showToast("Waypoints", false, "Cleared all waypoints")
 end)
-
-if waypointRemote and waypointRemote:IsA("RemoteFunction") then
-	task.spawn(function()
-		local ok, saved = pcall(function()
-			return waypointRemote:InvokeServer("load", waypointBucketKey)
-		end)
-		if ok and type(saved) == "table" then
-			for _, item in ipairs(saved) do
-				if type(item) == "table" and type(item.cf) == "table" and #item.cf == 12 then
-					createWaypointEntry(item.name, CFrame.new(table.unpack(item.cf)), true)
-				end
-			end
-		end
-	end)
-end
 
 local xrayEnabled, tracersEnabled, infInteractEnabled, espEnabled = false, false, false, false
 local xrayTransparency = 0.7
@@ -1553,16 +1552,6 @@ trackConn(Players.PlayerRemoving:Connect(function(plr)
 end))
 
 local chatTranslateEnabled = false
-local targetLang = "en"
-local translateRemote = ReplicatedStorage:FindFirstChild("KasperTranslateChat")
-
-createToggle(settingsPage, "ChatTranslate", "Chat Translator", function(on)
-	chatTranslateEnabled = on
-	if on and not translateRemote then
-		showToast("Translator", true, "No server remote; using fallback")
-	end
-end)
-
 local QUICK_GLOSSARY: { [string]: string } = {
 	hola = "hello",
 	gracias = "thanks",
@@ -1570,17 +1559,9 @@ local QUICK_GLOSSARY: { [string]: string } = {
 	merci = "thanks",
 }
 
-local function translateText(text: string): string?
-	if translateRemote and translateRemote:IsA("RemoteFunction") then
-		local ok, res = pcall(function()
-			return translateRemote:InvokeServer(text, targetLang)
-		end)
-		if ok and typeof(res) == "string" and res ~= "" and res ~= text then
-			return res
-		end
-	end
-	return QUICK_GLOSSARY[text:lower():match("^%s*(.-)%s*$") or ""]
-end
+createToggle(settingsPage, "ChatTranslate", "Chat Translator", function(on)
+	chatTranslateEnabled = on
+end)
 
 trackConn(TextChatService.MessageReceived:Connect(function(msg)
 	if msg.Text == "" then
@@ -1590,13 +1571,12 @@ trackConn(TextChatService.MessageReceived:Connect(function(msg)
 	addLog("CHAT", sender .. ": " .. msg.Text, Color3.fromRGB(230, 235, 250))
 
 	if chatTranslateEnabled then
-		task.spawn(function()
-			local translated = translateText(msg.Text)
-			if translated then
-				addLog("TL->" .. targetLang:upper(), sender .. ": " .. translated, Color3.fromRGB(120, 190, 255))
-				showToast("Translated", true, sender .. ": " .. translated)
-			end
-		end)
+		local normalized = msg.Text:lower():match("^%s*(.-)%s*$") or ""
+		local translated = QUICK_GLOSSARY[normalized]
+		if translated then
+			addLog("TL->EN", sender .. ": " .. translated, Color3.fromRGB(120, 190, 255))
+			showToast("Translated", true, sender .. ": " .. translated)
+		end
 	end
 end))
 
@@ -1613,6 +1593,10 @@ trackConn(player.Idled:Connect(function()
 		VirtualUser:ClickButton2(Vector2.new())
 	end)
 end))
+
+createActionButton(settingsPage, "FPS Uncapper", Color3.fromRGB(48, 54, 72), function()
+	showToast("FPS Cap", false, "Set Frame Rate Cap in Roblox Settings")
+end)
 
 local toastRow = Instance.new("Frame")
 toastRow.Size = UDim2.new(1, -6, 0, 40)
@@ -1717,18 +1701,12 @@ createActionButton(settingsPage, "Reset All to Default", Color3.fromRGB(185, 120
 	setTimeSlider(savedLighting.ClockTime)
 	restoreAllWorldState()
 	keybinds = table.clone(DEFAULT_KEYBINDS)
-	for action, btn in pairs(keybindButtons) do
-		btn.Text = getKeyDisplay(keybinds[action])
-		btn.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
-		if toggleLabels[action] then
-			toggleLabels[action].label.Text = string.format("%s [%s]", toggleLabels[action].baseText, getKeyDisplay(keybinds[action]))
-		end
-	end
+	keybindsByPlayer[player.UserId] = keybinds
+	refreshKeybindUI()
 	themeIdx = 1
 	themeBtn.Text = "Theme Color: Cyber Blue"
 	themeBtn.BackgroundColor3 = THEMES[1].color
 	applyTheme(THEMES[1].color)
-	updateHintText()
 end)
 
 createActionButton(settingsPage, "Unload Script", Color3.fromRGB(185, 45, 45), function()
@@ -2092,4 +2070,5 @@ task.spawn(function()
 	menuVisible = true
 	mainFrame.Visible = true
 	hintLabel.Visible = true
+	reopenBtn.Visible = true
 end)
