@@ -123,86 +123,45 @@ local function showToast(title: string, stateOn: boolean, customText: string?)
 	end)
 end
 
-local loaderFrame = Instance.new("Frame")
-loaderFrame.Size = UDim2.new(0, 320, 0, 140)
-loaderFrame.Position = UDim2.new(0.5, -160, 0.5, -70)
-loaderFrame.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
-loaderFrame.BackgroundTransparency = 1
-loaderFrame.ZIndex = 20
-loaderFrame.Parent = screenGui
-Instance.new("UICorner", loaderFrame).CornerRadius = UDim.new(0, 12)
+local menuVisible = true
 
-local loaderStroke = Instance.new("UIStroke")
-loaderStroke.Thickness = 2
-loaderStroke.Transparency = 1
-loaderStroke.Parent = loaderFrame
-registerTheme(loaderStroke, "Color")
-
-local brandTitle = Instance.new("TextLabel")
-brandTitle.Size = UDim2.new(1, 0, 0, 44)
-brandTitle.Position = UDim2.new(0, 0, 0, 20)
-brandTitle.BackgroundTransparency = 1
-brandTitle.Text = "KASPER SCRIPTS"
-brandTitle.TextColor3 = Color3.new(1, 1, 1)
-brandTitle.TextTransparency = 1
-brandTitle.Font = Enum.Font.GothamBlack
-brandTitle.TextSize = 24
-brandTitle.ZIndex = 21
-brandTitle.Parent = loaderFrame
-Instance.new("UIGradient", brandTitle).Color =
-	ColorSequence.new(Color3.fromRGB(100, 175, 255), Color3.fromRGB(195, 125, 255))
-
-local statusText = Instance.new("TextLabel")
-statusText.Size = UDim2.new(1, 0, 0, 20)
-statusText.Position = UDim2.new(0, 0, 0, 66)
-statusText.BackgroundTransparency = 1
-statusText.Text = "Booting Kasper Hub v4.5..."
-statusText.TextColor3 = Color3.fromRGB(170, 175, 195)
-statusText.TextTransparency = 1
-statusText.Font = Enum.Font.GothamSemibold
-statusText.TextSize = 13
-statusText.ZIndex = 21
-statusText.Parent = loaderFrame
-
-local barBg = Instance.new("Frame")
-barBg.Size = UDim2.new(0, 260, 0, 8)
-barBg.Position = UDim2.new(0.5, -130, 0, 102)
-barBg.BackgroundColor3 = Color3.fromRGB(32, 34, 44)
-barBg.BackgroundTransparency = 1
-barBg.ZIndex = 21
-barBg.Parent = loaderFrame
-Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
-
-local barFill = Instance.new("Frame")
-barFill.Size = UDim2.new(0, 0, 1, 0)
-barFill.BackgroundTransparency = 1
-barFill.ZIndex = 22
-barFill.Parent = barBg
-Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
-registerTheme(barFill, "BackgroundColor3")
-
-local menuVisible = false
-local hintLabel = Instance.new("TextLabel")
-hintLabel.Size = UDim2.new(0, 195, 0, 26)
-hintLabel.Position = UDim2.new(0, 12, 1, -38)
-hintLabel.BackgroundColor3 = Color3.fromRGB(18, 19, 25)
-hintLabel.BackgroundTransparency = 0.2
-hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
-hintLabel.Font = Enum.Font.GothamSemibold
-hintLabel.TextSize = 13
-hintLabel.Text = "(close=left ctrl)"
-hintLabel.Visible = false
-hintLabel.Parent = screenGui
-Instance.new("UICorner", hintLabel).CornerRadius = UDim.new(0, 6)
+local hintBtn = Instance.new("TextButton")
+hintBtn.Size = UDim2.new(0, 195, 0, 30)
+hintBtn.Position = UDim2.new(0, 12, 1, -42)
+hintBtn.BackgroundColor3 = Color3.fromRGB(18, 19, 25)
+hintBtn.BackgroundTransparency = 0.15
+hintBtn.TextColor3 = Color3.fromRGB(230, 235, 245)
+hintBtn.Font = Enum.Font.GothamSemibold
+hintBtn.TextSize = 13
+hintBtn.Text = "(close=left ctrl)"
+hintBtn.AutoButtonColor = true
+hintBtn.Parent = screenGui
+Instance.new("UICorner", hintBtn).CornerRadius = UDim.new(0, 6)
 
 local mainFrame = Instance.new("Frame")
 mainFrame.Size = UDim2.new(0, 475, 0, 325)
-mainFrame.Position = UDim2.new(0.5, -237, 0.5, -162)
+mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+mainFrame.Position = UDim2.new(0.5, 0, 0.5, 8)
 mainFrame.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
-mainFrame.Visible = false
+mainFrame.Visible = true
 mainFrame.Parent = screenGui
 Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
 Instance.new("UIStroke", mainFrame).Color = Color3.fromRGB(55, 60, 80)
+
+local mainScale = Instance.new("UIScale")
+mainScale.Scale = 1
+mainScale.Parent = mainFrame
+
+local function updateResponsiveScale()
+	local cam = getCamera()
+	if not cam then
+		return
+	end
+	local vp = cam.ViewportSize
+	local sx = (vp.X - 24) / 475
+	local sy = (vp.Y - 96) / 325
+	mainScale.Scale = math.clamp(math.min(1, sx, sy), 0.58, 1)
+end
 
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 38)
@@ -214,7 +173,7 @@ local headerTitle = Instance.new("TextLabel")
 headerTitle.Size = UDim2.new(0, 220, 1, 0)
 headerTitle.Position = UDim2.new(0, 14, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "KASPER SCRIPTS  |  v4.5"
+headerTitle.Text = "KASPER SCRIPTS  |  v4.6"
 headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextSize = 14
@@ -306,9 +265,41 @@ local function getKeyDisplay(kc: Enum.KeyCode?): string
 	return if kc then (ALLOWED_KEYS[kc] or kc.Name) else "None"
 end
 
+local topToggleBtn = Instance.new("TextButton")
+topToggleBtn.Size = UDim2.new(0, 114, 0, 32)
+topToggleBtn.Position = UDim2.new(0.5, -57, 0, 12)
+topToggleBtn.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
+topToggleBtn.TextColor3 = Color3.fromRGB(240, 242, 255)
+topToggleBtn.Font = Enum.Font.GothamBlack
+topToggleBtn.TextSize = 12
+topToggleBtn.Text = "CLOSE HUB"
+topToggleBtn.ZIndex = 15
+topToggleBtn.Parent = screenGui
+Instance.new("UICorner", topToggleBtn).CornerRadius = UDim.new(1, 0)
+
+local topToggleStroke = Instance.new("UIStroke")
+topToggleStroke.Thickness = 2.2
+topToggleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+topToggleStroke.Parent = topToggleBtn
+
+local topToggleGlow = Instance.new("UIGradient")
+topToggleGlow.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(100, 175, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(195, 125, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 175, 255)),
+})
+topToggleGlow.Parent = topToggleStroke
+
 local function updateHintText()
 	local kText = getKeyDisplay(keybinds.Menu)
-	hintLabel.Text = if menuVisible then ("(close=" .. kText .. ")") else ("(open=" .. kText .. ")")
+	hintBtn.Text = if menuVisible then ("(close=" .. kText .. ")") else ("(open=" .. kText .. ")")
+	topToggleBtn.Text = if menuVisible then "CLOSE HUB" else "OPEN HUB"
+end
+
+local function toggleMenu()
+	menuVisible = not menuVisible
+	mainFrame.Visible = menuVisible
+	updateHintText()
 end
 
 local function refreshKeybindUI()
@@ -323,25 +314,40 @@ local function refreshKeybindUI()
 	updateHintText()
 end
 
-local reopenBtn = Instance.new("TextButton")
-reopenBtn.Size = UDim2.new(0, 74, 0, 26)
-reopenBtn.Position = UDim2.new(0, 12, 1, -68)
-reopenBtn.TextColor3 = Color3.fromRGB(240, 242, 255)
-reopenBtn.Font = Enum.Font.GothamBold
-reopenBtn.TextSize = 12
-reopenBtn.Text = "Hub"
-reopenBtn.Visible = false
-reopenBtn.Parent = screenGui
-Instance.new("UICorner", reopenBtn).CornerRadius = UDim.new(0, 6)
-registerTheme(reopenBtn, "BackgroundColor3")
-reopenBtn.MouseButton1Click:Connect(function()
-	if loaderFrame.Parent then
-		return
+hintBtn.MouseButton1Click:Connect(toggleMenu)
+
+local pillDragInput: InputObject? = nil
+local pillDragStart: Vector3? = nil
+local pillStartPos: UDim2? = nil
+local pillMoved = false
+
+trackConn(topToggleBtn.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		pillDragInput = i
+		pillDragStart = i.Position
+		pillStartPos = topToggleBtn.Position
+		pillMoved = false
 	end
-	menuVisible = not menuVisible
-	mainFrame.Visible = menuVisible
-	updateHintText()
-end)
+end))
+trackConn(UserInputService.InputChanged:Connect(function(i)
+	if pillDragInput and pillDragStart and pillStartPos
+		and (i == pillDragInput or i.UserInputType == Enum.UserInputType.MouseMovement)
+	then
+		local d = i.Position - pillDragStart
+		if d.Magnitude > 6 then
+			pillMoved = true
+		end
+		topToggleBtn.Position = UDim2.new(pillStartPos.X.Scale, pillStartPos.X.Offset + d.X, pillStartPos.Y.Scale, pillStartPos.Y.Offset + d.Y)
+	end
+end))
+trackConn(UserInputService.InputEnded:Connect(function(i)
+	if pillDragInput and (i == pillDragInput or i.UserInputType == Enum.UserInputType.MouseButton1) then
+		pillDragInput = nil
+		if not pillMoved then
+			toggleMenu()
+		end
+	end
+end))
 
 local dragging = false
 local dragStart: Vector3? = nil
@@ -367,6 +373,17 @@ trackConn(UserInputService.InputEnded:Connect(function(i)
 		dragging = false
 	end
 end))
+
+local function bindViewportResize()
+	local cam = getCamera()
+	if not cam then
+		return
+	end
+	updateResponsiveScale()
+	trackConn(cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale))
+end
+bindViewportResize()
+trackConn(Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewportResize))
 
 local sideBar = Instance.new("Frame")
 sideBar.Size = UDim2.new(0, 125, 1, -48)
@@ -1880,8 +1897,11 @@ end))
 
 local startTime, frameCount, lastStatUpdate = os.clock(), 0, os.clock()
 trackConn(RunService.RenderStepped:Connect(function(dt)
-	frameCount += 1
 	local now = os.clock()
+	topToggleGlow.Rotation = (topToggleGlow.Rotation + dt * 140) % 360
+	topToggleStroke.Transparency = 0.12 + 0.18 * (0.5 + 0.5 * math.sin(now * 4))
+
+	frameCount += 1
 	if now - lastStatUpdate >= 0.5 then
 		local fps = math.floor(frameCount / (now - lastStatUpdate) + 0.5)
 		fpsValueLbl.Text = tostring(fps) .. " FPS"
@@ -2067,12 +2087,7 @@ trackConn(UserInputService.InputBegan:Connect(function(i, gp)
 	end
 
 	if keybinds.Menu and i.KeyCode == keybinds.Menu then
-		if loaderFrame.Parent then
-			return
-		end
-		menuVisible = not menuVisible
-		mainFrame.Visible = menuVisible
-		updateHintText()
+		toggleMenu()
 		return
 	end
 
@@ -2091,33 +2106,5 @@ trackConn(UserInputService.InputBegan:Connect(function(i, gp)
 	end
 end))
 
-task.spawn(function()
-	local fi = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(loaderFrame, fi, { BackgroundTransparency = 0.05 }):Play()
-	TweenService:Create(loaderStroke, fi, { Transparency = 0 }):Play()
-	TweenService:Create(brandTitle, fi, { TextTransparency = 0 }):Play()
-	TweenService:Create(statusText, fi, { TextTransparency = 0 }):Play()
-	TweenService:Create(barBg, fi, { BackgroundTransparency = 0 }):Play()
-	TweenService:Create(barFill, fi, { BackgroundTransparency = 0 }):Play()
-	task.wait(0.3)
-	statusText.Text = "Loading Players, Movement & Waypoints..."
-	TweenService:Create(barFill, TweenInfo.new(0.5), { Size = UDim2.new(0.6, 0, 1, 0) }):Play()
-	task.wait(0.55)
-	statusText.Text = "Loading FPS Boost, Logs & Translator..."
-	TweenService:Create(barFill, TweenInfo.new(0.45), { Size = UDim2.new(1, 0, 1, 0) }):Play()
-	task.wait(0.5)
-	local fo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	TweenService:Create(loaderFrame, fo, { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(loaderStroke, fo, { Transparency = 1 }):Play()
-	TweenService:Create(brandTitle, fo, { TextTransparency = 1 }):Play()
-	TweenService:Create(statusText, fo, { TextTransparency = 1 }):Play()
-	TweenService:Create(barBg, fo, { BackgroundTransparency = 1 }):Play()
-	local last = TweenService:Create(barFill, fo, { BackgroundTransparency = 1 })
-	last:Play()
-	last.Completed:Wait()
-	loaderFrame:Destroy()
-	menuVisible = true
-	mainFrame.Visible = true
-	hintLabel.Visible = true
-	reopenBtn.Visible = true
-end)
+updateHintText()
+showToast("Kasper Hub", true, "Kasper Hub v4.6 ready")
