@@ -173,7 +173,7 @@ local headerTitle = Instance.new("TextLabel")
 headerTitle.Size = UDim2.new(0, 220, 1, 0)
 headerTitle.Position = UDim2.new(0, 14, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "KASPER SCRIPTS  |  v4.6"
+headerTitle.Text = "KASPER SCRIPTS  |  v4.7"
 headerTitle.TextColor3 = Color3.fromRGB(240, 242, 255)
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextSize = 14
@@ -341,7 +341,7 @@ trackConn(UserInputService.InputChanged:Connect(function(i)
 	end
 end))
 trackConn(UserInputService.InputEnded:Connect(function(i)
-	if pillDragInput and (i == pillDragInput or i.UserInputType == Enum.UserInputType.MouseButton1) then
+	if pillDragInput and i == pillDragInput then
 		pillDragInput = nil
 		if not pillMoved then
 			toggleMenu()
@@ -2107,4 +2107,4 @@ trackConn(UserInputService.InputBegan:Connect(function(i, gp)
 end))
 
 updateHintText()
-showToast("Kasper Hub", true, "Kasper Hub v4.6 ready")
+showToast("Kasper Hub", true, "Kasper Hub v4.7 ready")
