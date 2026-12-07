@@ -190,7 +190,7 @@ hintLabel.BackgroundTransparency = 0.2
 hintLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
 hintLabel.Font = Enum.Font.GothamSemibold
 hintLabel.TextSize = 13
-hintLabel.Text = "(close=None)"
+hintLabel.Text = "(close=left ctrl)"
 hintLabel.Visible = false
 hintLabel.Parent = screenGui
 Instance.new("UICorner", hintLabel).CornerRadius = UDim.new(0, 6)
@@ -254,7 +254,7 @@ local ALLOWED_KEYS: { [Enum.KeyCode]: string } = {
 }
 
 local DEFAULT_KEYBINDS: { [string]: Enum.KeyCode? } = {
-	Menu = nil,
+	Menu = Enum.KeyCode.LeftControl,
 	WalkSpeed = nil,
 	JumpPower = nil,
 	InfJump = nil,
